@@ -24,6 +24,22 @@ const esquemaEntorno = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 });
 
+/** Token de inyección de la configuración validada. */
+export const CONFIGURACION = Symbol('CONFIGURACION');
+
+/**
+ * Convierte una duración legible («15m», «7d», «3600s», «12h») a milisegundos.
+ * Es el mismo formato de las variables JWT_*_TTL del `.env`.
+ */
+export function duracionAMs(duracion: string): number {
+  const coincidencia = /^(\d+)\s*([smhd])$/.exec(duracion.trim());
+  if (!coincidencia) {
+    throw new Error(`Duración inválida: «${duracion}». Use, por ejemplo, 15m, 12h o 7d.`);
+  }
+  const unidades = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
+  return Number(coincidencia[1]) * unidades[coincidencia[2] as keyof typeof unidades];
+}
+
 export interface Configuracion {
   readonly esProduccion: boolean;
   readonly puerto: number;

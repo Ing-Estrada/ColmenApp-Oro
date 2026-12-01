@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, type PipeTransform } from '@nestjs/common';
-import type { ZodSchema } from 'zod';
+import type { ZodType, ZodTypeDef } from 'zod';
 
 /**
  * Valida el cuerpo de la petición contra un esquema de `packages/shared`.
@@ -13,7 +13,9 @@ import type { ZodSchema } from 'zod';
  */
 @Injectable()
 export class ZodValidacionPipe<T> implements PipeTransform<unknown, T> {
-  constructor(private readonly esquema: ZodSchema<T>) {}
+  // La entrada se declara `unknown` para admitir esquemas cuya entrada difiere
+  // de la salida, como los filtros con `z.coerce` y valores por defecto.
+  constructor(private readonly esquema: ZodType<T, ZodTypeDef, unknown>) {}
 
   transform(valor: unknown): T {
     const resultado = this.esquema.safeParse(valor);

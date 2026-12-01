@@ -10,3 +10,5 @@ export * from './dominio/geolocalizacion.js';
 export * from './dominio/registros.js';
 export * from './dominio/autenticacion.js';
 export * from './dominio/sincronizacion.js';
+export * from './dominio/tareas.js';
+export * from './dominio/vistas.js';

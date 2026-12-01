@@ -1,6 +1,6 @@
 import 'reflect-metadata';
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
@@ -9,9 +9,13 @@ import { cargarConfiguracion } from './configuracion/configuracion';
 
 async function arrancar(): Promise<void> {
   const config = cargarConfiguracion();
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
 
   app.useLogger(app.get(Logger));
+
+  // Un lote de sincronización puede traer varias jornadas acumuladas sin
+  // señal, con notas dictadas: el límite de 100 kB de Express se queda corto.
+  app.useBodyParser('json', { limit: '2mb' });
 
   // Encabezados de seguridad. La política de contenido se endurece en
   // producción; en desarrollo se relaja para no romper las herramientas.
@@ -31,10 +35,12 @@ async function arrancar(): Promise<void> {
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
   });
 
-  app.setGlobalPrefix(config.prefijoGlobal);
-  app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-  );
+  // `/health` queda fuera del prefijo: es la ruta que consulta el
+  // healthcheck del contenedor en docker-compose.yml.
+  app.setGlobalPrefix(config.prefijoGlobal, { exclude: ['health'] });
+  // Sin `ValidationPipe` global: depende de class-validator, descartado en
+  // ADR-0005. Cada ruta valida su cuerpo con `ZodValidacionPipe` y el esquema
+  // de `packages/shared`.
   app.enableShutdownHooks();
 
   // La documentación interactiva queda fuera de producción: expone la

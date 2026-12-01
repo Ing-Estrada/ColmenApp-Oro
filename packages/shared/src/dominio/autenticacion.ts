@@ -73,9 +73,16 @@ export const esquemaTokenAcceso = z.object({
 
 export type TokenAcceso = z.infer<typeof esquemaTokenAcceso>;
 
+/**
+ * Respuesta de inicio de sesión y de refresco.
+ *
+ * No incluye el token de refresco: viaja en una cookie `HttpOnly` que el
+ * código de la página no puede leer, de modo que un script inyectado no puede
+ * robarlo. Ver `docs/04-seguridad-y-privacidad.md`, sección 7.
+ */
 export const esquemaSesion = z.object({
   tokenAcceso: z.string(),
-  tokenRefresco: z.string(),
+  /** Marca temporal (ms) en que caduca el token de acceso. */
   expiraEn: z.number().int().positive(),
   usuario: z.object({
     id: z.string().uuid(),
