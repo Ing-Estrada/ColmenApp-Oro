@@ -1,0 +1,54 @@
+# Dependencias
+node_modules/
+.pnpm-store/
+
+# Compilación
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Pruebas y cobertura
+coverage/
+playwright-report/
+test-results/
+.nyc_output/
+
+# Respaldos y volcados
+ops/backups/
+*.sql.gz
+*.dump
+
+# Caché de herramientas
+.turbo/
+.eslintcache
+.cache/
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.recommended.json
+
+# Registros
+*.log
+npm-debug.log*
+pnpm-debug.log*
+logs/
+
+# Generado por Next.js
+next-env.d.ts
+
+# Muestras generadas para presentar al cliente
+muestras/

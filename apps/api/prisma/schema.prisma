@@ -1,0 +1,365 @@
+// ColmenApp Oro — modelo de datos
+//
+// Principios que gobiernan este esquema:
+//
+//  1. Los registros de campo son INMUTABLES. La tabla 3 del formulario de
+//     levantamiento establece que ningún rol puede modificar las observaciones
+//     de una visita previa. La regla se hace cumplir con triggers de
+//     PostgreSQL (migración 0002), no solo en la capa de aplicación.
+//  2. Toda escritura queda asentada en `BitacoraAuditoria`: el cliente pidió
+//     expresamente saber «quién hizo cada cambio y cuándo».
+//  3. Cada registro nace con un `idCliente` generado en el dispositivo, lo que
+//     permite sincronizar sin duplicar cuando la red falla en campo.
+//
+// Documentación ampliada: docs/03-modelo-de-datos.md
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Identidad y acceso ──────────────────────────────────────────────────────
+
+enum Rol {
+  REGISTRADOR
+  ADMINISTRADOR
+}
+
+model Usuario {
+  id             String   @id @default(uuid()) @db.Uuid
+  usuario        String   @unique @db.VarChar(40)
+  nombreCompleto String   @map("nombre_completo") @db.VarChar(120)
+  telefono       String?  @db.VarChar(15)
+  rol            Rol
+  // Hash Argon2id. Nunca se expone por la API ni se registra en bitácora.
+  contrasenaHash String   @map("contrasena_hash") @db.VarChar(255)
+  // Al incrementarse, invalida todos los tokens emitidos antes del cambio.
+  versionSesion  Int      @default(0) @map("version_sesion")
+  activo         Boolean  @default(true)
+  ultimoAccesoEn DateTime? @map("ultimo_acceso_en") @db.Timestamptz(3)
+  creadoEn       DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  visitas          Visita[]
+  registros        RegistroCampo[]      @relation("registradoPor")
+  enmiendas        Enmienda[]
+  tareasCreadas    TareaProgramada[]    @relation("creadaPor")
+  sesiones         SesionRefresco[]
+  auditoria        BitacoraAuditoria[]
+
+  @@index([rol, activo])
+  @@map("usuario")
+}
+
+model SesionRefresco {
+  id            String    @id @default(uuid()) @db.Uuid
+  usuarioId     String    @map("usuario_id") @db.Uuid
+  // Solo el hash del token de refresco; el valor en claro vive en el cliente.
+  tokenHash     String    @unique @map("token_hash") @db.VarChar(255)
+  dispositivoId String?   @map("dispositivo_id") @db.Uuid
+  expiraEn      DateTime  @map("expira_en") @db.Timestamptz(3)
+  revocadaEn    DateTime? @map("revocada_en") @db.Timestamptz(3)
+  creadoEn      DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, revocadaEn])
+  @@index([expiraEn])
+  @@map("sesion_refresco")
+}
+
+// ─── Estructura productiva ───────────────────────────────────────────────────
+
+model Apiario {
+  id        String  @id @default(uuid()) @db.Uuid
+  nombre    String  @unique @db.VarChar(120)
+  vereda    String? @db.VarChar(120)
+  municipio String  @default("La Argentina") @db.VarChar(120)
+  departamento String @default("Huila") @db.VarChar(120)
+  // Coordenadas de referencia del apiario en EPSG:4326 (WGS-84).
+  latitud   Decimal? @db.Decimal(9, 6)
+  longitud  Decimal? @db.Decimal(9, 6)
+  altitudMetros Int?  @map("altitud_metros")
+  notas     String?  @db.Text
+  activo    Boolean  @default(true)
+  creadoEn  DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  colmenas Colmena[]
+  visitas  Visita[]
+  tareas   TareaProgramada[]
+
+  @@index([activo])
+  @@map("apiario")
+}
+
+enum EstadoColmena {
+  ACTIVA
+  DEBIL
+  EN_RECUPERACION
+  PERDIDA
+  TRASLADADA
+}
+
+model Colmena {
+  id        String        @id @default(uuid()) @db.Uuid
+  // Código legible en campo, rotulado físicamente en la colmena.
+  codigo    String        @unique @db.VarChar(30)
+  apiarioId String        @map("apiario_id") @db.Uuid
+  estado    EstadoColmena @default(ACTIVA)
+  latitud   Decimal?      @db.Decimal(9, 6)
+  longitud  Decimal?      @db.Decimal(9, 6)
+  instaladaEn DateTime?   @map("instalada_en") @db.Date
+  origen    String?       @db.VarChar(120)
+  notas     String?       @db.Text
+  creadoEn  DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  apiario   Apiario         @relation(fields: [apiarioId], references: [id], onDelete: Restrict)
+  registros RegistroCampo[]
+  tareas    TareaProgramada[]
+
+  @@index([apiarioId, estado])
+  @@map("colmena")
+}
+
+// ─── Registros de campo (inmutables) ─────────────────────────────────────────
+
+model Visita {
+  id         String   @id @default(uuid()) @db.Uuid
+  idCliente  String   @unique @map("id_cliente") @db.Uuid
+  apiarioId  String   @map("apiario_id") @db.Uuid
+  realizadaPorId String @map("realizada_por_id") @db.Uuid
+  fechaVisita DateTime @map("fecha_visita") @db.Timestamptz(3)
+  // Segundo apicultor presente; el cliente reporta que siempre van dos personas.
+  acompanante String? @db.VarChar(120)
+  latitud    Decimal? @db.Decimal(9, 6)
+  longitud   Decimal? @db.Decimal(9, 6)
+  observaciones String? @db.Text
+  creadoEn   DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  apiario      Apiario         @relation(fields: [apiarioId], references: [id], onDelete: Restrict)
+  realizadaPor Usuario         @relation(fields: [realizadaPorId], references: [id], onDelete: Restrict)
+  registros    RegistroCampo[]
+
+  @@index([apiarioId, fechaVisita])
+  @@index([fechaVisita])
+  @@map("visita")
+}
+
+enum TipoRegistro {
+  DIAGNOSTICO
+  COSECHA
+  SANIDAD
+}
+
+enum EstadoCamaraCria {
+  BUENO
+  REGULAR
+  MALO
+  BLOQUEO
+}
+
+enum Postura {
+  BUENA_POSTURA
+  BLOQUEADA
+  SIN_RESERVAS_MIEL
+  CON_PAN_DE_ABEJA
+}
+
+enum NivelReservaMiel {
+  ABUNDANTE
+  SUFICIENTE
+  ESCASA
+  NULA
+}
+
+enum Temperamento {
+  NOBLE
+  DEFENSIVO
+  ALTAMENTE_DEFENSIVO
+}
+
+enum ProductoCosecha {
+  MIEL
+  POLEN
+  PROPOLEO
+}
+
+enum TipoMiel {
+  MONOFLORAL
+  MULTIFLORAL
+  ALTA_MONTANA
+}
+
+enum UnidadDosis {
+  KG
+  GR
+  ML
+}
+
+/// Tabla única para los tres tipos de registro.
+///
+/// Se eligió una tabla con columnas opcionales por tipo (herencia de tabla
+/// única) en lugar de tres tablas separadas porque el caso de uso dominante es
+/// la línea de tiempo de una colmena: «qué le hice y qué tocaba hacerle», en
+/// palabras del cliente. Con tres tablas, cada consulta de historial exigiría
+/// una unión de tres resultados y la exportación a Excel se complicaría sin
+/// beneficio. El tipo discriminante y las restricciones CHECK de la migración
+/// 0002 garantizan que cada fila tenga exactamente las columnas que le
+/// corresponden. La alternativa se discute en ADR-0003.
+model RegistroCampo {
+  id        String       @id @default(uuid()) @db.Uuid
+  // Identificador generado en el dispositivo: clave de la idempotencia.
+  idCliente String       @unique @map("id_cliente") @db.Uuid
+  tipo      TipoRegistro
+  colmenaId String       @map("colmena_id") @db.Uuid
+  visitaId  String?      @map("visita_id") @db.Uuid
+  registradoPorId String  @map("registrado_por_id") @db.Uuid
+
+  fechaEvento DateTime @map("fecha_evento") @db.Timestamptz(3)
+  // Momento en que el dispositivo guardó el dato localmente.
+  capturadoEn DateTime @map("capturado_en") @db.Timestamptz(3)
+  // Momento en que el servidor lo recibió; la diferencia mide el rezago offline.
+  creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  latitud         Decimal? @db.Decimal(9, 6)
+  longitud        Decimal? @db.Decimal(9, 6)
+  precisionMetros Decimal? @map("precision_metros") @db.Decimal(7, 2)
+  // Falso cuando el punto cae fuera del territorio nacional: se conserva el
+  // registro y se marca, porque perder el dato de campo es peor.
+  ubicacionVerosimil Boolean? @map("ubicacion_verosimil")
+
+  notas String? @db.Text
+
+  // DIAGNOSTICO
+  estadoCamaraCria EstadoCamaraCria? @map("estado_camara_cria")
+  numeroCuadros    Int?              @map("numero_cuadros")
+  postura          Postura?
+  reservasMiel     NivelReservaMiel? @map("reservas_miel")
+  temperamento     Temperamento?
+  faltantes        String[]          @default([])
+
+  // COSECHA
+  producto   ProductoCosecha?
+  cantidadKg Decimal?         @map("cantidad_kg") @db.Decimal(8, 3)
+  tipoMiel   TipoMiel?        @map("tipo_miel")
+
+  // SANIDAD
+  productoAplicado String?      @map("producto_aplicado") @db.VarChar(120)
+  motivo           String?      @db.VarChar(200)
+  dosis            Decimal?     @db.Decimal(10, 3)
+  unidadDosis      UnidadDosis? @map("unidad_dosis")
+  diasRetiro       Int?         @map("dias_retiro")
+
+  colmena       Colmena    @relation(fields: [colmenaId], references: [id], onDelete: Restrict)
+  visita        Visita?    @relation(fields: [visitaId], references: [id], onDelete: Restrict)
+  registradoPor Usuario    @relation("registradoPor", fields: [registradoPorId], references: [id], onDelete: Restrict)
+  enmiendas     Enmienda[]
+
+  @@index([colmenaId, fechaEvento(sort: Desc)])
+  @@index([tipo, fechaEvento(sort: Desc)])
+  @@index([registradoPorId, fechaEvento(sort: Desc)])
+  @@index([visitaId])
+  @@map("registro_campo")
+}
+
+/// Corrección de un registro sin mutarlo (RF-07).
+///
+/// El registro original permanece intacto. Los reportes aplican la enmienda más
+/// reciente al presentar el valor vigente y señalan que hubo corrección, de
+/// modo que la trazabilidad —el objetivo central del cliente— no se pierde.
+model Enmienda {
+  id                 String   @id @default(uuid()) @db.Uuid
+  idCliente          String   @unique @map("id_cliente") @db.Uuid
+  registroOriginalId String   @map("registro_original_id") @db.Uuid
+  autorId            String   @map("autor_id") @db.Uuid
+  motivo             String   @db.VarChar(500)
+  // Campos corregidos y su valor nuevo, validados contra el esquema del tipo.
+  correcciones       Json     @db.JsonB
+  capturadoEn        DateTime @map("capturado_en") @db.Timestamptz(3)
+  creadoEn           DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  registroOriginal RegistroCampo @relation(fields: [registroOriginalId], references: [id], onDelete: Restrict)
+  autor            Usuario       @relation(fields: [autorId], references: [id], onDelete: Restrict)
+
+  @@index([registroOriginalId, creadoEn(sort: Desc)])
+  @@map("enmienda")
+}
+
+// ─── Programación de actividades ─────────────────────────────────────────────
+
+enum EstadoTarea {
+  PENDIENTE
+  EN_CURSO
+  COMPLETADA
+  CANCELADA
+}
+
+/// Cronograma de actividades por colmena o apiario (objetivo 2 del cliente:
+/// «establecer un cronograma de actividades»). Responde a la pregunta «¿qué
+/// tocaba hacerle?» que hoy depende de la memoria del apicultor.
+model TareaProgramada {
+  id          String      @id @default(uuid()) @db.Uuid
+  apiarioId   String?     @map("apiario_id") @db.Uuid
+  colmenaId   String?     @map("colmena_id") @db.Uuid
+  creadaPorId String      @map("creada_por_id") @db.Uuid
+  descripcion String      @db.VarChar(500)
+  fechaObjetivo DateTime  @map("fecha_objetivo") @db.Date
+  estado      EstadoTarea @default(PENDIENTE)
+  completadaEn DateTime?  @map("completada_en") @db.Timestamptz(3)
+  creadoEn    DateTime    @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  apiario   Apiario? @relation(fields: [apiarioId], references: [id], onDelete: Cascade)
+  colmena   Colmena? @relation(fields: [colmenaId], references: [id], onDelete: Cascade)
+  creadaPor Usuario  @relation("creadaPor", fields: [creadaPorId], references: [id], onDelete: Restrict)
+
+  @@index([estado, fechaObjetivo])
+  @@index([colmenaId, estado])
+  @@map("tarea_programada")
+}
+
+// ─── Auditoría ───────────────────────────────────────────────────────────────
+
+enum AccionAuditoria {
+  INICIO_SESION
+  INICIO_SESION_FALLIDO
+  CIERRE_SESION
+  CREACION
+  ENMIENDA
+  ACTUALIZACION
+  EXPORTACION
+  CAMBIO_CONTRASENA
+  INTENTO_MODIFICACION_BLOQUEADO
+}
+
+/// Bitácora de auditoría (RNF-08).
+///
+/// Es de solo inserción y nunca almacena el contenido completo del cambio: solo
+/// la huella SHA-256 del payload, para poder demostrar integridad sin duplicar
+/// información ni arrastrar datos sensibles a un segundo lugar.
+model BitacoraAuditoria {
+  id         String          @id @default(uuid()) @db.Uuid
+  actorId    String?         @map("actor_id") @db.Uuid
+  accion     AccionAuditoria
+  entidad    String          @db.VarChar(60)
+  entidadId  String?         @map("entidad_id") @db.VarChar(80)
+  huellaPayload String?      @map("huella_payload") @db.Char(64)
+  direccionIp String?        @map("direccion_ip") @db.VarChar(45)
+  agenteUsuario String?      @map("agente_usuario") @db.VarChar(255)
+  dispositivoId String?      @map("dispositivo_id") @db.Uuid
+  detalle    Json?           @db.JsonB
+  creadoEn   DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  actor Usuario? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, creadoEn(sort: Desc)])
+  @@index([entidad, entidadId])
+  @@index([creadoEn(sort: Desc)])
+  @@map("bitacora_auditoria")
+}

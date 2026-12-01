@@ -1,0 +1,12 @@
+/**
+ * @colmenapp/shared
+ *
+ * Contratos de dominio compartidos entre la API (NestJS) y la PWA (Next.js).
+ * Toda validación de entrada del sistema se declara aquí una sola vez.
+ */
+
+export * from './dominio/catalogos.js';
+export * from './dominio/geolocalizacion.js';
+export * from './dominio/registros.js';
+export * from './dominio/autenticacion.js';
+export * from './dominio/sincronizacion.js';

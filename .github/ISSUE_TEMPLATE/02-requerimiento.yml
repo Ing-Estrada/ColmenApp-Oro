@@ -1,0 +1,31 @@
+name: Nuevo requerimiento
+description: Proponga una función o un cambio de alcance
+labels: ['requerimiento']
+body:
+  - type: textarea
+    id: necesidad
+    attributes:
+      label: Necesidad del usuario
+      description: Formato quién + qué necesita hacer + para qué
+      placeholder: Como Apicultor Administrador necesito comparar la producción de dos apiarios para decidir dónde reforzar.
+    validations:
+      required: true
+  - type: dropdown
+    id: prioridad
+    attributes:
+      label: Prioridad declarada por el cliente
+      options: [Indispensable, Importante, Deseable]
+    validations:
+      required: true
+  - type: textarea
+    id: aceptacion
+    attributes:
+      label: Criterio de aceptación
+      description: Situación de prueba y resultado esperado
+    validations:
+      required: true
+  - type: input
+    id: trazabilidad
+    attributes:
+      label: Requisito del SRS relacionado
+      placeholder: RF-04

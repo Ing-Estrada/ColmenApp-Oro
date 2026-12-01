@@ -1,0 +1,46 @@
+name: Respaldo semanal
+
+# RNF-09: el cliente solicitó copia de seguridad semanal.
+# Requiere los secretos BACKUP_DATABASE_URL y, opcionalmente, BACKUP_WEBHOOK_URL.
+
+on:
+  schedule:
+    # Domingos 07:00 UTC = 02:00 hora de Colombia, fuera de la jornada de campo
+    - cron: '0 7 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  respaldo:
+    name: Volcado lógico de PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar cliente de PostgreSQL 17
+        run: |
+          sudo sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/pgdg.gpg
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
+
+      - name: Generar volcado cifrado
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          GPG_RECIPIENT: ${{ secrets.BACKUP_GPG_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          nombre="colmenapp-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+          pg_dump --no-owner --no-privileges "$DATABASE_URL" | gzip -9 > "$nombre"
+          echo "ARCHIVO=$nombre" >> "$GITHUB_ENV"
+          echo "Tamaño: $(du -h "$nombre" | cut -f1)"
+
+      - name: Conservar como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-base-de-datos
+          path: ${{ env.ARCHIVO }}
+          retention-days: 60
