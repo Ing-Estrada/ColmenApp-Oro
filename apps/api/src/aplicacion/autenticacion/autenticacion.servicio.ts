@@ -10,7 +10,10 @@ import type { ContextoPeticion } from '../../presentacion/peticion';
 /** Parámetros de Argon2id según OWASP; los mismos del seed. */
 const ARGON2 = { type: 2, memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
 
-const CREDENCIALES_INVALIDAS = 'Usuario o contraseña incorrectos.';
+/** Ventana en que un token recién rotado se considera carrera y no reutilización. */
+const MARGEN_CARRERA_MS = 10_000;
+
+const CREDENCIALES_INVALIDAS ='Usuario o contraseña incorrectos.';
 const SESION_INVALIDA = 'Su sesión terminó. Ingrese de nuevo con su usuario y contraseña.';
 
 export interface ResultadoSesion {
@@ -93,7 +96,12 @@ export class AutenticacionServicio {
     if (!sesion) throw new UnauthorizedException(SESION_INVALIDA);
 
     if (sesion.revocadaEn !== null) {
-      await this.revocarTodo(sesion.usuarioId, 'reutilizacion_token_refresco', contexto);
+      // Un token revocado hace instantes suele ser una carrera legítima (dos
+      // pestañas refrescando a la vez), no un robo: se rechaza sin castigar.
+      const revocadaHaceMs = Date.now() - sesion.revocadaEn.getTime();
+      if (revocadaHaceMs > MARGEN_CARRERA_MS) {
+        await this.revocarTodo(sesion.usuarioId, 'reutilizacion_token_refresco', contexto);
+      }
       throw new UnauthorizedException(SESION_INVALIDA);
     }
 

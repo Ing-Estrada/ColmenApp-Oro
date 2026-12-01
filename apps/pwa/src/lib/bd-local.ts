@@ -63,14 +63,21 @@ export interface TareaLocal {
   id: string;
   descripcion: string;
   apiarioId: string | null;
+  apiarioNombre: string | null;
   colmenaId: string | null;
+  colmenaCodigo: string | null;
   fechaObjetivo: string;
   estado: string;
   actualizadoEn: number;
 }
 
 export interface MetadatoSincronizacion {
-  clave: 'ultimaDescargaCatalogo' | 'dispositivoId';
+  /**
+   * `perfil` guarda nombre, usuario y rol de quien inició sesión, para que la
+   * aplicación abra sin red durante la jornada (RF-06). No guarda tokens ni
+   * contraseñas (docs/04, sección 7).
+   */
+  clave: 'ultimaDescargaCatalogo' | 'dispositivoId' | 'perfil';
   valor: string;
 }
 

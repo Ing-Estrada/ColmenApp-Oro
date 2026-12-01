@@ -11,6 +11,7 @@ import {
   type EnmiendaLocal,
   type RegistroLocal,
 } from './bd-local';
+import { URL_API } from './entorno';
 
 /**
  * Cola de salida hacia el servidor (RNF-02).
@@ -129,7 +130,7 @@ async function enviarLote(
   elementos: ElementoLote[],
   token: string,
 ): Promise<RespuestaSincronizacion> {
-  const url = `${process.env['NEXT_PUBLIC_API_URL'] ?? ''}/sincronizacion/lote`;
+  const url = `${URL_API}/sincronizacion/lote`;
 
   const peticion = await fetch(url, {
     method: 'POST',
