@@ -57,8 +57,11 @@ const baseRegistro = z.object({
 
 // ─── RF-01 · Visita de diagnóstico ───────────────────────────────────────────
 
-export const esquemaRegistroDiagnostico = baseRegistro.extend({
-  tipo: z.literal('DIAGNOSTICO'),
+/**
+ * Campos propios de cada tipo. Se exportan para que la enmienda (RF-07)
+ * valide un valor corregido con exactamente la misma regla que el original.
+ */
+export const camposDiagnostico = {
   estadoCamaraCria: z.enum(ESTADOS_CAMARA_CRIA),
   numeroCuadros: z
     .number()
@@ -72,14 +75,18 @@ export const esquemaRegistroDiagnostico = baseRegistro.extend({
   notas: z.string().trim().max(2_000).optional(),
   /** Elementos ausentes detectados en la revisión (tapa, piso, alza, cuadros). */
   faltantes: z.array(textoCorto(80)).max(20).optional(),
+};
+
+export const esquemaRegistroDiagnostico = baseRegistro.extend({
+  tipo: z.literal('DIAGNOSTICO'),
+  ...camposDiagnostico,
 });
 
 export type RegistroDiagnostico = z.infer<typeof esquemaRegistroDiagnostico>;
 
 // ─── RF-02 · Cosecha ─────────────────────────────────────────────────────────
 
-const formaRegistroCosecha = baseRegistro.extend({
-  tipo: z.literal('COSECHA'),
+export const camposCosecha = {
   producto: z.enum(PRODUCTOS_COSECHA),
   cantidadKg: z
     .number()
@@ -88,6 +95,11 @@ const formaRegistroCosecha = baseRegistro.extend({
   /** Solo aplica a miel; la regla cruzada lo exige y lo prohíbe según el producto. */
   tipoMiel: z.enum(TIPOS_MIEL).optional(),
   notas: z.string().trim().max(1_000).optional(),
+};
+
+const formaRegistroCosecha = baseRegistro.extend({
+  tipo: z.literal('COSECHA'),
+  ...camposCosecha,
 });
 
 /**
@@ -99,8 +111,8 @@ const formaRegistroCosecha = baseRegistro.extend({
  * unión y la regla quedaría silenciosamente desactivada en ese camino de
  * validación, que es justamente el que usan la cola de sincronización y la API.
  */
-function validarReglaTipoMiel(
-  valor: { producto: ProductoCosecha; tipoMiel?: TipoMiel | undefined },
+export function validarReglaTipoMiel(
+  valor: { producto: ProductoCosecha; tipoMiel?: TipoMiel | null | undefined },
   ctx: z.RefinementCtx,
 ): void {
   if (valor.producto === 'MIEL' && !valor.tipoMiel) {
@@ -125,8 +137,7 @@ export type RegistroCosecha = z.infer<typeof formaRegistroCosecha>;
 
 // ─── RF-03 · Sanidad y nutrición ─────────────────────────────────────────────
 
-export const esquemaRegistroSanidad = baseRegistro.extend({
-  tipo: z.literal('SANIDAD'),
+export const camposSanidad = {
   productoAplicado: textoCorto(120),
   /** Enfermedad, plaga o motivo nutricional que justifica la aplicación. */
   motivo: textoCorto(200),
@@ -138,6 +149,11 @@ export const esquemaRegistroSanidad = baseRegistro.extend({
    */
   diasRetiro: z.number().int().min(0).max(365).optional(),
   notas: z.string().trim().max(1_000).optional(),
+};
+
+export const esquemaRegistroSanidad = baseRegistro.extend({
+  tipo: z.literal('SANIDAD'),
+  ...camposSanidad,
 });
 
 export type RegistroSanidad = z.infer<typeof esquemaRegistroSanidad>;
@@ -158,25 +174,6 @@ export const esquemaRegistroCampo = z
   });
 
 export type RegistroCampo = z.infer<typeof esquemaRegistroCampo>;
-
-// ─── RF-07 · Enmienda de un registro ─────────────────────────────────────────
-
-/**
- * Ningún rol puede modificar una visita previa (tabla 3 del formulario). Un
- * error se corrige con una enmienda: un registro nuevo que referencia al
- * original y explica el motivo. El original permanece intacto y los reportes
- * muestran el valor vigente junto con la señal de que fue corregido.
- */
-export const esquemaEnmienda = z.object({
-  idCliente: esquemaIdCliente,
-  registroOriginalId: z.string().uuid(),
-  motivo: textoCorto(500),
-  capturadoEn: z.string().datetime({ offset: true }),
-  /** Campos corregidos; se validan contra el esquema del registro original. */
-  correcciones: z.record(z.unknown()),
-});
-
-export type Enmienda = z.infer<typeof esquemaEnmienda>;
 
 // ─── RF-04 · Consulta y filtrado ─────────────────────────────────────────────
 

@@ -1,5 +1,6 @@
 import type {
   EstadoCamaraCria,
+  EstadoColmena,
   EstadoTarea,
   NivelReservaMiel,
   Postura,
@@ -10,6 +11,7 @@ import type {
   TipoRegistro,
   UnidadDosis,
 } from './catalogos.js';
+import type { CambioCampo } from './enmiendas.js';
 
 /**
  * Forma de las respuestas de lectura de la API.
@@ -69,6 +71,20 @@ export interface CatalogoCampo {
   readonly tareas: TareaVista[];
 }
 
+/** Una enmienda aplicada a un registro (RF-07), para la línea de tiempo y el panel. */
+export interface CorreccionVista {
+  readonly id: string;
+  readonly motivo: string;
+  readonly autor: string;
+  readonly creadoEn: string;
+  readonly cambios: CambioCampo[];
+}
+
+/**
+ * Registro de campo con sus valores VIGENTES: si tuvo enmiendas, los campos
+ * ya las reflejan y `correcciones` dice qué cambió, cuándo y por qué. El
+ * original sigue intacto en la base de datos.
+ */
 export interface RegistroVista {
   readonly id: string;
   readonly idCliente: string;
@@ -80,7 +96,9 @@ export interface RegistroVista {
   readonly apiarioId: string;
   readonly apiarioNombre: string;
   readonly registradoPor: string;
+  readonly registradoPorId: string;
   readonly enmiendas: number;
+  readonly correcciones: CorreccionVista[];
   readonly latitud: number | null;
   readonly longitud: number | null;
   readonly ubicacionVerosimil: boolean | null;
@@ -120,4 +138,98 @@ export interface AsientoAuditoriaVista {
   readonly actor: string | null;
   readonly direccionIp: string | null;
   readonly detalle: unknown;
+}
+
+// ─── Administración (RF-14, RF-15) ───────────────────────────────────────────
+
+export interface ApiarioAdminVista extends ApiarioVista {
+  readonly departamento: string;
+  readonly altitudMetros: number | null;
+  readonly notas: string | null;
+  readonly activo: boolean;
+  /** Colmenas en el apiario, sin contar las perdidas ni las trasladadas. */
+  readonly colmenasEnUso: number;
+  readonly colmenasTotal: number;
+}
+
+export interface ColmenaAdminVista {
+  readonly id: string;
+  readonly codigo: string;
+  readonly apiarioId: string;
+  readonly apiarioNombre: string;
+  readonly estado: EstadoColmena;
+  readonly instaladaEn: string | null;
+  readonly origen: string | null;
+  readonly notas: string | null;
+  readonly latitud: number | null;
+  readonly longitud: number | null;
+  readonly registros: number;
+  readonly ultimoRegistro: string | null;
+}
+
+export interface UsuarioAdminVista {
+  readonly id: string;
+  readonly usuario: string;
+  readonly nombreCompleto: string;
+  readonly rol: Rol;
+  readonly telefono: string | null;
+  readonly activo: boolean;
+  readonly ultimoAccesoEn: string | null;
+  readonly creadoEn: string;
+}
+
+/** Se muestra una sola vez al administrador; el servidor solo guarda el hash. */
+export interface ContrasenaTemporalVista {
+  readonly usuario: string;
+  readonly contrasenaTemporal: string;
+}
+
+export interface FilaImportacionVista {
+  /** Número de fila en la hoja de Excel, para que el administrador la ubique. */
+  readonly fila: number;
+  readonly apiario: string;
+  readonly codigo: string;
+  readonly estado: EstadoColmena | null;
+  readonly instaladaEn: string | null;
+  readonly origen: string | null;
+  readonly notas: string | null;
+  readonly errores: string[];
+}
+
+export interface ResultadoImportacionVista {
+  readonly nombreArchivo: string;
+  readonly hoja: string;
+  readonly filas: FilaImportacionVista[];
+  readonly validas: number;
+  readonly conErrores: number;
+  /** Apiarios del archivo que no existen y se crearán al confirmar. */
+  readonly apiariosNuevos: string[];
+  readonly confirmado: boolean;
+  readonly colmenasCreadas: number;
+}
+
+// ─── Reportes (RF-12) ────────────────────────────────────────────────────────
+
+export interface ProductividadColmenaVista {
+  readonly posicion: number;
+  readonly colmenaId: string;
+  readonly codigo: string;
+  readonly apiarioNombre: string;
+  readonly estado: EstadoColmena;
+  readonly totalKg: number;
+  readonly cosechas: number;
+  readonly promedioKg: number;
+  readonly ultimaCosecha: string;
+  /** Último diagnóstico: el temperamento pesa al elegir castas para cría de reinas. */
+  readonly temperamento: Temperamento | null;
+  readonly estadoCamaraCria: EstadoCamaraCria | null;
+}
+
+export interface ReporteProductividadVista {
+  readonly producto: ProductoCosecha;
+  readonly desde: string | null;
+  readonly hasta: string | null;
+  readonly totalKg: number;
+  readonly colmenasConCosecha: number;
+  readonly colmenas: ProductividadColmenaVista[];
 }

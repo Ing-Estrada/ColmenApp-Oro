@@ -1,6 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import type { FiltroRegistros, Pagina, RegistroVista, UsuarioSesion } from '@colmenapp/shared';
+import {
+  type FiltroRegistros,
+  type Pagina,
+  type RegistroVista,
+  type UsuarioSesion,
+  type ValoresRegistro,
+  aplicarCorrecciones,
+} from '@colmenapp/shared';
 import { AuditoriaServicio } from '../../infraestructura/auditoria/auditoria.servicio';
 import {
   type ContenidoExportacion,
@@ -8,27 +15,43 @@ import {
 } from '../../infraestructura/exportacion/xlsx.servicio';
 import { PrismaServicio } from '../../infraestructura/prisma/prisma.servicio';
 import type { ContextoPeticion } from '../../presentacion/peticion';
+import { valoresDeFila } from './valores-registro';
 
-const INCLUIR_REGISTRO = {
+export const INCLUIR_REGISTRO = {
   colmena: { select: { codigo: true, apiario: { select: { id: true, nombre: true } } } },
   registradoPor: { select: { nombreCompleto: true } },
-  _count: { select: { enmiendas: true } },
+  // Las enmiendas en el orden en que se hicieron: se aplican en secuencia.
+  enmiendas: {
+    orderBy: { creadoEn: 'asc' },
+    select: {
+      id: true,
+      motivo: true,
+      correcciones: true,
+      creadoEn: true,
+      autor: { select: { nombreCompleto: true } },
+    },
+  },
 } as const satisfies Prisma.RegistroCampoInclude;
 
-type RegistroConRelaciones = Prisma.RegistroCampoGetPayload<{ include: typeof INCLUIR_REGISTRO }>;
+export type RegistroConRelaciones = Prisma.RegistroCampoGetPayload<{
+  include: typeof INCLUIR_REGISTRO;
+}>;
 
 /** Tope de filas de una exportación: un año completo a 200 colmenas son ~5 400. */
 const MAXIMO_FILAS_EXPORTACION = 50_000;
 
-/** Un CHECK de la base garantiza estos campos según el tipo; esto lo hace explícito al compilador. */
-function requerido<T>(valor: T | null, campo: string): T {
-  if (valor === null) {
-    throw new Error(`Registro incoherente: falta «${campo}» pese a la restricción CHECK.`);
-  }
-  return valor;
+/** Valores vigentes de una fila: el original con sus enmiendas aplicadas en orden. */
+export function valoresVigentes(r: RegistroConRelaciones): ValoresRegistro {
+  return aplicarCorrecciones(valoresDeFila(r), r.enmiendas).valores;
 }
 
-/** Consulta y filtrado (RF-04, RF-09) y exportación a XLSX (RF-08). */
+/**
+ * Consulta y filtrado (RF-04, RF-09) y exportación a XLSX (RF-08).
+ *
+ * Todo lo que sale de aquí muestra el valor VIGENTE de cada registro —el
+ * original con sus enmiendas aplicadas— y señala que hubo corrección, como
+ * exige RF-07. El original sigue intacto en la base de datos.
+ */
 @Injectable()
 export class RegistrosConsulta {
   constructor(
@@ -56,6 +79,19 @@ export class RegistrosConsulta {
       porPagina: filtro.porPagina,
       elementos: registros.map((r) => this.aVista(r)),
     };
+  }
+
+  /**
+   * Un registro por el identificador que le dio el dispositivo. Es el que
+   * conoce la PWA, también para los registros que aún no ha visto el servidor.
+   */
+  async obtenerPorIdCliente(idCliente: string): Promise<RegistroVista> {
+    const registro = await this.prisma.registroCampo.findUnique({
+      where: { idCliente },
+      include: INCLUIR_REGISTRO,
+    });
+    if (!registro) throw new NotFoundException('El registro no está en el servidor.');
+    return this.aVista(registro);
   }
 
   async exportar(
@@ -87,42 +123,43 @@ export class RegistrosConsulta {
     };
 
     for (const r of registros) {
+      const v = valoresVigentes(r);
       const comun = {
         fechaEvento: r.fechaEvento,
         apiario: r.colmena.apiario.nombre,
         colmena: r.colmena.codigo,
-        notas: r.notas,
+        notas: v.notas,
         registradoPor: r.registradoPor.nombreCompleto,
-        enmendado: r._count.enmiendas > 0,
+        enmendado: r.enmiendas.length > 0,
       };
 
-      if (r.tipo === 'DIAGNOSTICO') {
+      if (v.tipo === 'DIAGNOSTICO') {
         contenido.diagnosticos.push({
           ...comun,
-          estadoCamaraCria: requerido(r.estadoCamaraCria, 'estadoCamaraCria'),
-          numeroCuadros: requerido(r.numeroCuadros, 'numeroCuadros'),
-          postura: requerido(r.postura, 'postura'),
-          reservasMiel: requerido(r.reservasMiel, 'reservasMiel'),
-          temperamento: requerido(r.temperamento, 'temperamento'),
-          faltantes: r.faltantes,
+          estadoCamaraCria: v.estadoCamaraCria,
+          numeroCuadros: v.numeroCuadros,
+          postura: v.postura,
+          reservasMiel: v.reservasMiel,
+          temperamento: v.temperamento,
+          faltantes: [...v.faltantes],
           latitud: r.latitud?.toNumber() ?? null,
           longitud: r.longitud?.toNumber() ?? null,
         });
-      } else if (r.tipo === 'COSECHA') {
+      } else if (v.tipo === 'COSECHA') {
         contenido.cosechas.push({
           ...comun,
-          producto: requerido(r.producto, 'producto'),
-          cantidadKg: requerido(r.cantidadKg, 'cantidadKg').toNumber(),
-          tipoMiel: r.tipoMiel,
+          producto: v.producto,
+          cantidadKg: v.cantidadKg,
+          tipoMiel: v.tipoMiel,
         });
       } else {
         contenido.sanidad.push({
           ...comun,
-          productoAplicado: requerido(r.productoAplicado, 'productoAplicado'),
-          motivo: requerido(r.motivo, 'motivo'),
-          dosis: requerido(r.dosis, 'dosis').toNumber(),
-          unidadDosis: requerido(r.unidadDosis, 'unidadDosis'),
-          diasRetiro: r.diasRetiro,
+          productoAplicado: v.productoAplicado,
+          motivo: v.motivo,
+          dosis: v.dosis,
+          unidadDosis: v.unidadDosis,
+          diasRetiro: v.diasRetiro,
         });
       }
     }
@@ -171,6 +208,25 @@ export class RegistrosConsulta {
   }
 
   private aVista(r: RegistroConRelaciones): RegistroVista {
+    const { valores: v, cambios } = aplicarCorrecciones(valoresDeFila(r), r.enmiendas);
+    const nulos = {
+      estadoCamaraCria: null,
+      numeroCuadros: null,
+      postura: null,
+      reservasMiel: null,
+      temperamento: null,
+      faltantes: [],
+      producto: null,
+      cantidadKg: null,
+      tipoMiel: null,
+      productoAplicado: null,
+      motivo: null,
+      dosis: null,
+      unidadDosis: null,
+      diasRetiro: null,
+    };
+    const { tipo: _tipo, ...propios } = v;
+
     return {
       id: r.id,
       idCliente: r.idCliente,
@@ -182,25 +238,22 @@ export class RegistrosConsulta {
       apiarioId: r.colmena.apiario.id,
       apiarioNombre: r.colmena.apiario.nombre,
       registradoPor: r.registradoPor.nombreCompleto,
-      enmiendas: r._count.enmiendas,
+      registradoPorId: r.registradoPorId,
+      enmiendas: r.enmiendas.length,
+      correcciones: r.enmiendas.map((e, i) => ({
+        id: e.id,
+        motivo: e.motivo,
+        autor: e.autor.nombreCompleto,
+        creadoEn: e.creadoEn.toISOString(),
+        cambios: cambios[i] ?? [],
+      })),
       latitud: r.latitud?.toNumber() ?? null,
       longitud: r.longitud?.toNumber() ?? null,
       ubicacionVerosimil: r.ubicacionVerosimil,
-      notas: r.notas,
-      estadoCamaraCria: r.estadoCamaraCria,
-      numeroCuadros: r.numeroCuadros,
-      postura: r.postura,
-      reservasMiel: r.reservasMiel,
-      temperamento: r.temperamento,
-      faltantes: r.faltantes,
-      producto: r.producto,
-      cantidadKg: r.cantidadKg?.toNumber() ?? null,
-      tipoMiel: r.tipoMiel,
-      productoAplicado: r.productoAplicado,
-      motivo: r.motivo,
-      dosis: r.dosis?.toNumber() ?? null,
-      unidadDosis: r.unidadDosis,
-      diasRetiro: r.diasRetiro,
+      ...nulos,
+      ...propios,
+      faltantes: v.tipo === 'DIAGNOSTICO' ? [...v.faltantes] : [],
+      notas: v.notas,
     };
   }
 }

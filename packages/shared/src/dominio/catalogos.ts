@@ -49,6 +49,23 @@ export type TipoRegistro = (typeof TIPOS_REGISTRO)[number];
 export const ESTADOS_TAREA = ['PENDIENTE', 'EN_CURSO', 'COMPLETADA', 'CANCELADA'] as const;
 export type EstadoTarea = (typeof ESTADOS_TAREA)[number];
 
+/**
+ * Estado de una colmena (RF-14). Una colmena no se borra nunca: sus registros
+ * la referencian. `PERDIDA` y `TRASLADADA` la retiran del catálogo de campo
+ * sin tocar su historial.
+ */
+export const ESTADOS_COLMENA = [
+  'ACTIVA',
+  'DEBIL',
+  'EN_RECUPERACION',
+  'PERDIDA',
+  'TRASLADADA',
+] as const;
+export type EstadoColmena = (typeof ESTADOS_COLMENA)[number];
+
+/** Estados con los que la colmena deja de aparecer en el dispositivo de campo. */
+export const ESTADOS_COLMENA_RETIRADA: readonly EstadoColmena[] = ['PERDIDA', 'TRASLADADA'];
+
 /** Etiquetas en español para la interfaz. El sistema es monolingüe (RNF-12). */
 export const ETIQUETAS = {
   estadoCamaraCria: {
@@ -92,6 +109,13 @@ export const ETIQUETAS = {
     EN_CURSO: 'En curso',
     COMPLETADA: 'Completada',
     CANCELADA: 'Cancelada',
+  },
+  estadoColmena: {
+    ACTIVA: 'Activa',
+    DEBIL: 'Débil',
+    EN_RECUPERACION: 'En recuperación',
+    PERDIDA: 'Perdida',
+    TRASLADADA: 'Trasladada',
   },
 } as const satisfies Record<string, Record<string, string>>;
 

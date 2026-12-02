@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { esquemaEnmienda, esquemaRegistroCampo } from './registros.js';
+import { esquemaEnmienda } from './enmiendas.js';
+import { esquemaRegistroCampo } from './registros.js';
 
 /**
  * Protocolo de sincronización offline-first (RNF-02).

@@ -2,11 +2,15 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   type ElementoLote,
+  type Enmienda,
   type LoteSincronizacion,
   type RegistroCampo,
   type RespuestaSincronizacion,
+  aplicarCorrecciones,
   coordenadaEsVerosimil,
+  validarCorreccion,
 } from '@colmenapp/shared';
+import { valoresDeFila } from '../registros/valores-registro';
 import { PrismaServicio } from '../../infraestructura/prisma/prisma.servicio';
 import { AuditoriaServicio } from '../../infraestructura/auditoria/auditoria.servicio';
 
@@ -19,6 +23,20 @@ interface Actor {
   readonly id: string;
   readonly direccionIp?: string | undefined;
   readonly agenteUsuario?: string | undefined;
+}
+
+/**
+ * Rechazo con un motivo que el apicultor puede entender y resolver. Se lanza
+ * dentro del procesamiento de un elemento y se convierte en `RECHAZADO` con
+ * ese mensaje, sin afectar al resto del lote.
+ */
+class RechazoElemento extends Error {}
+
+/** El elemento ya estaba en el servidor; lleva el id con el que quedó. */
+class ElementoYaRecibido extends Error {
+  constructor(readonly id: string) {
+    super('Elemento ya recibido');
+  }
 }
 
 /**
@@ -61,6 +79,11 @@ export class SincronizarLoteCasoUso {
         resultados.push({ idCliente, resultado: 'ACEPTADO', registroId });
         aceptados += 1;
       } catch (error) {
+        if (error instanceof ElementoYaRecibido) {
+          resultados.push({ idCliente, resultado: 'DUPLICADO', registroId: error.id });
+          duplicados += 1;
+          continue;
+        }
         const clasificacion = this.clasificar(error);
 
         if (clasificacion === 'DUPLICADO') {
@@ -68,10 +91,16 @@ export class SincronizarLoteCasoUso {
           // el dato está a salvo y el cliente puede retirarlo de la cola con
           // la misma confianza que si lo hubiera creado ahora. Tratarlo como
           // error llevaría al dispositivo a reintentar indefinidamente.
-          const existente = await this.prisma.registroCampo.findUnique({
-            where: { idCliente },
-            select: { id: true },
-          });
+          const existente =
+            elemento.operacion === 'ENMENDAR_REGISTRO'
+              ? await this.prisma.enmienda.findUnique({
+                  where: { idCliente },
+                  select: { id: true },
+                })
+              : await this.prisma.registroCampo.findUnique({
+                  where: { idCliente },
+                  select: { id: true },
+                });
           resultados.push({
             idCliente,
             resultado: 'DUPLICADO',
@@ -86,6 +115,22 @@ export class SincronizarLoteCasoUso {
           resultado: 'RECHAZADO',
           mensaje: clasificacion.mensaje,
         });
+
+        if (elemento.operacion === 'ENMENDAR_REGISTRO') {
+          // Un intento de corregir el registro de otra persona, o de cambiar
+          // un dato que no se puede corregir, es una señal que el
+          // administrador debe poder ver en la bitácora.
+          await this.auditoria.asentar({
+            actorId: actor.id,
+            accion: 'INTENTO_MODIFICACION_BLOQUEADO',
+            entidad: 'registro_campo',
+            entidadId: elemento.datos.idClienteOriginal,
+            direccionIp: actor.direccionIp,
+            agenteUsuario: actor.agenteUsuario,
+            dispositivoId: lote.dispositivoId,
+            detalle: { motivo: clasificacion.mensaje },
+          });
+        }
         rechazados += 1;
 
         this.registro.warn(
@@ -121,18 +166,7 @@ export class SincronizarLoteCasoUso {
 
   private async persistirElemento(elemento: ElementoLote, actor: Actor): Promise<string> {
     if (elemento.operacion === 'ENMENDAR_REGISTRO') {
-      const enmienda = await this.prisma.enmienda.create({
-        data: {
-          idCliente: elemento.datos.idCliente,
-          registroOriginalId: elemento.datos.registroOriginalId,
-          autorId: actor.id,
-          motivo: elemento.datos.motivo,
-          correcciones: elemento.datos.correcciones as Prisma.InputJsonValue,
-          capturadoEn: new Date(elemento.datos.capturadoEn),
-        },
-        select: { id: true },
-      });
-      return enmienda.id;
+      return this.persistirEnmienda(elemento.datos, actor);
     }
 
     const datos = elemento.datos;
@@ -163,6 +197,71 @@ export class SincronizarLoteCasoUso {
     });
 
     return registro.id;
+  }
+
+  /**
+   * Enmienda de un registro (RF-07).
+   *
+   * Tres comprobaciones antes de insertar, todas en el servidor aunque la PWA
+   * ya las haga: que el original exista, que sea de quien lo corrige
+   * («enmendar un registro propio») y que la corrección, aplicada sobre los
+   * valores vigentes, cumpla las reglas del tipo. El original no se toca: lo
+   * impide además el trigger de inmutabilidad.
+   */
+  private async persistirEnmienda(datos: Enmienda, actor: Actor): Promise<string> {
+    // Reenvío de una enmienda ya aceptada: se informa como duplicado antes de
+    // validarla otra vez contra unos valores que ya la incluyen.
+    const previa = await this.prisma.enmienda.findUnique({
+      where: { idCliente: datos.idCliente },
+      select: { id: true },
+    });
+    if (previa) throw new ElementoYaRecibido(previa.id);
+
+    const original = await this.prisma.registroCampo.findUnique({
+      where: { idCliente: datos.idClienteOriginal },
+      include: { enmiendas: { orderBy: { creadoEn: 'asc' }, select: { correcciones: true } } },
+    });
+
+    if (!original) {
+      throw new RechazoElemento(
+        'El registro que intenta corregir no está en el servidor. Si aparece como ' +
+          '«Requiere revisión», resuelva primero ese registro.',
+      );
+    }
+    if (original.registradoPorId !== actor.id) {
+      throw new RechazoElemento('Solo quien hizo el registro puede corregirlo.');
+    }
+
+    const vigentes = aplicarCorrecciones(valoresDeFila(original), original.enmiendas).valores;
+    const resultado = validarCorreccion(vigentes, datos.correcciones);
+    if (!resultado.valido) throw new RechazoElemento(resultado.mensaje);
+
+    const enmienda = await this.prisma.enmienda.create({
+      data: {
+        idCliente: datos.idCliente,
+        registroOriginalId: original.id,
+        autorId: actor.id,
+        motivo: datos.motivo,
+        correcciones: resultado.correcciones as Prisma.InputJsonValue,
+        capturadoEn: new Date(datos.capturadoEn),
+      },
+      select: { id: true },
+    });
+
+    await this.auditoria.asentar({
+      actorId: actor.id,
+      accion: 'ENMIENDA',
+      entidad: 'registro_campo',
+      entidadId: original.id,
+      direccionIp: actor.direccionIp,
+      agenteUsuario: actor.agenteUsuario,
+      // Solo los nombres de los campos: el valor vive en la enmienda, que es
+      // inmutable; la bitácora guarda la huella del contenido (docs/04, §5).
+      detalle: { campos: Object.keys(resultado.correcciones), enmiendaId: enmienda.id },
+      payload: datos,
+    });
+
+    return enmienda.id;
   }
 
   /**
@@ -200,6 +299,7 @@ export class SincronizarLoteCasoUso {
   }
 
   private clasificar(error: unknown): 'DUPLICADO' | { mensaje: string } {
+    if (error instanceof RechazoElemento) return { mensaje: error.message };
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === VIOLACION_UNICIDAD) return 'DUPLICADO';
       if (error.code === VIOLACION_CLAVE_FORANEA) {
