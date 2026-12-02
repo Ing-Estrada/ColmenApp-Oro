@@ -281,3 +281,74 @@ export function iniciarSincronizacionAutomatica(
     window.clearInterval(temporizador);
   };
 }
+
+export interface ResultadoEnvioManual {
+  readonly enviados: number;
+  readonly rechazados: number;
+  /** No hubo conexión con el servidor; nada se perdió. */
+  readonly fallo: boolean;
+}
+
+/**
+ * «Enviar ahora»: adelanta los reintentos programados y vacía la cola lote a
+ * lote hasta terminar o hasta que falle la red. Lo usan el indicador de envío
+ * del encabezado y la pantalla «Envíos».
+ */
+export async function enviarAhora(
+  obtenerToken: () => Promise<string | null>,
+): Promise<ResultadoEnvioManual> {
+  await bdLocal.transaction('rw', [bdLocal.registros, bdLocal.enmiendas], async () => {
+    await bdLocal.registros
+      .where('estado')
+      .equals('PENDIENTE')
+      .modify((r) => {
+        r.reintentarEn = Date.now();
+      });
+    await bdLocal.enmiendas
+      .where('estado')
+      .equals('PENDIENTE')
+      .modify((e) => {
+        e.reintentarEn = Date.now();
+      });
+  });
+
+  let enviados = 0;
+  let rechazados = 0;
+  let fallo = false;
+  for (let vuelta = 0; vuelta < 20; vuelta += 1) {
+    const r = await sincronizar(obtenerToken);
+    enviados += r.aceptados + r.duplicados;
+    rechazados += r.rechazados;
+    if (r.fallidosPorRed > 0) fallo = true;
+    if (r.intentados === 0 || r.fallidosPorRed > 0) break;
+  }
+  return { enviados, rechazados, fallo };
+}
+
+/** Lo que falta por enviar, por tipo, para el detalle del indicador. */
+export interface ResumenCola {
+  readonly inspecciones: number;
+  readonly cosechas: number;
+  readonly sanidad: number;
+  readonly correcciones: number;
+  readonly porEnviar: number;
+  readonly revision: number;
+}
+
+export async function resumenCola(): Promise<ResumenCola> {
+  const [registros, enmiendas] = await Promise.all([
+    bdLocal.registros.where('estado').anyOf('PENDIENTE', 'ENVIANDO', 'REQUIERE_REVISION').toArray(),
+    bdLocal.enmiendas.where('estado').anyOf('PENDIENTE', 'ENVIANDO', 'REQUIERE_REVISION').toArray(),
+  ]);
+  const pendientes = registros.filter((r) => r.estado !== 'REQUIERE_REVISION');
+  const correcciones = enmiendas.filter((e) => e.estado !== 'REQUIERE_REVISION');
+  return {
+    inspecciones: pendientes.filter((r) => r.datos.tipo === 'DIAGNOSTICO').length,
+    cosechas: pendientes.filter((r) => r.datos.tipo === 'COSECHA').length,
+    sanidad: pendientes.filter((r) => r.datos.tipo === 'SANIDAD').length,
+    correcciones: correcciones.length,
+    porEnviar: pendientes.length + correcciones.length,
+    revision:
+      registros.length - pendientes.length + (enmiendas.length - correcciones.length),
+  };
+}

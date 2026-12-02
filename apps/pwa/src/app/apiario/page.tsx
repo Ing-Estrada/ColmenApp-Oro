@@ -101,7 +101,7 @@ function Apiario() {
                   <span className="colmena-boton__codigo">{c.codigo}</span>
                   {hoyVisitada ? (
                     <span className="estado estado--sincronizado">
-                      <IconoCheck tamano={18} /> Hoy
+                      <IconoCheck tamano={20} /> Hoy
                     </span>
                   ) : (
                     <span className="colmena-boton__ultima">

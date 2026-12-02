@@ -121,7 +121,7 @@ export function GrupoOpciones<T extends string>({
             onKeyDown={(e) => alTeclear(e, indice)}
           >
             <span className="opcion__marca">
-              <IconoCheck tamano={22} />
+              <IconoCheck tamano={24} />
             </span>
             {etiquetas[opcion]}
           </button>
@@ -165,7 +165,7 @@ export function SeleccionMultiple({
             onClick={() => alternar(opcion)}
           >
             <span className="opcion__marca">
-              <IconoCheck tamano={22} />
+              <IconoCheck tamano={24} />
             </span>
             {opcion}
           </button>
@@ -447,7 +447,7 @@ export function OpcionSugerida({
             }}
           >
             <span className="opcion__marca">
-              <IconoCheck tamano={22} />
+              <IconoCheck tamano={24} />
             </span>
             {opcion}
           </button>
@@ -463,7 +463,7 @@ export function OpcionSugerida({
           }}
         >
           <span className="opcion__marca">
-            <IconoCheck tamano={22} />
+            <IconoCheck tamano={24} />
           </span>
           Otro
         </button>

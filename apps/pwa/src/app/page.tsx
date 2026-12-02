@@ -81,12 +81,12 @@ function Inicio() {
                     </span>
                     {tareas > 0 ? (
                       <span className="estado estado--pendiente">
-                        <IconoPortapapeles tamano={18} />
+                        <IconoPortapapeles tamano={20} />
                         {tareas} {tareas === 1 ? 'actividad pendiente' : 'actividades pendientes'}
                       </span>
                     ) : null}
                   </span>
-                  <IconoFlecha className="flecha" tamano={28} />
+                  <IconoFlecha className="flecha" tamano={32} />
                 </Link>
               </li>
             );

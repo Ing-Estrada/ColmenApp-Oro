@@ -146,7 +146,7 @@ export function Encabezado({
       <div className="encabezado__barra">
         {volverA ? (
           <Link href={volverA} className="boton-icono" aria-label="Volver">
-            <IconoAtras tamano={28} />
+            <IconoAtras tamano={32} />
           </Link>
         ) : (
           <MarcaHex />

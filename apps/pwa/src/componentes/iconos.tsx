@@ -173,3 +173,123 @@ export const IconoCargando = (p: PropsIcono) => (
     <path d="M21 12a9 9 0 1 1-6.2-8.6" />
   </Base>
 );
+
+/** Tamaños normalizados (tokens --icono-*): una sola familia, cuatro medidas. */
+export const TAMANO_ICONO = { s: 20, m: 24, l: 32, xl: 56 } as const;
+
+/**
+ * Nivel de una escala ordinal (reservas, estado de la cámara de cría): barras
+ * llenas de un total. Comunica el orden sin depender del color.
+ */
+export function IconoNivel({ nivel, de = 3, ...p }: PropsIcono & { nivel: number; de?: number }) {
+  const ancho = 20 / de;
+  return (
+    <Base {...p} strokeWidth={1.8}>
+      {Array.from({ length: de }, (_, i) => {
+        const alto = 6 + (i * 12) / Math.max(1, de - 1);
+        return (
+          <rect
+            key={i}
+            x={2 + i * ancho + 0.8}
+            y={21 - alto}
+            width={ancho - 1.6}
+            height={alto}
+            rx={1}
+            fill={i < nivel ? 'currentColor' : 'none'}
+          />
+        );
+      })}
+    </Base>
+  );
+}
+
+/** Bloqueo: círculo tachado. */
+export const IconoBloqueo = (p: PropsIcono) => (
+  <Base {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m5.6 5.6 12.8 12.8" />
+  </Base>
+);
+
+/** Panal lleno: buena postura. */
+export const IconoPanal = (p: PropsIcono) => (
+  <Base {...p} strokeWidth={1.8}>
+    <path d="M7.5 3.5 10.5 5.2v3.4L7.5 10.3 4.5 8.6V5.2z" fill="currentColor" />
+    <path d="M16.5 3.5 19.5 5.2v3.4l-3 1.7-3-1.7V5.2z" fill="currentColor" />
+    <path d="M12 11.5 15 13.2v3.4L12 18.3 9 16.6v-3.4z" fill="currentColor" />
+  </Base>
+);
+
+/** Celda vacía: sin reservas de miel. */
+export const IconoCeldaVacia = (p: PropsIcono) => (
+  <Base {...p}>
+    <path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z" />
+  </Base>
+);
+
+/** Granos de polen: con pan de abeja. */
+export const IconoPolen = (p: PropsIcono) => (
+  <Base {...p}>
+    <circle cx="8" cy="9" r="2.5" fill="currentColor" />
+    <circle cx="15.5" cy="8" r="2.5" fill="currentColor" />
+    <circle cx="11.5" cy="15.5" r="2.5" fill="currentColor" />
+    <circle cx="18" cy="15" r="1.5" fill="currentColor" />
+  </Base>
+);
+
+/** Intensidad del temperamento: de una a tres abejas. */
+export function IconoAbejas({ cantidad, ...p }: PropsIcono & { cantidad: 1 | 2 | 3 }) {
+  const posiciones = cantidad === 1 ? [12] : cantidad === 2 ? [8, 16] : [5, 12, 19];
+  return (
+    <Base {...p} strokeWidth={1.6}>
+      {posiciones.map((x) => (
+        <g key={x}>
+          <ellipse cx={x} cy={14} rx={2.6} ry={3.6} fill="currentColor" />
+          <path d={`M${String(x - 2.4)} 9.5c-2-2.4-3.2-1-2.6.4M${String(x + 2.4)} 9.5c2-2.4 3.2-1 2.6.4`} />
+        </g>
+      ))}
+    </Base>
+  );
+}
+
+/** Colmena (para la sección «Apiarios» de la navegación inferior). */
+export const IconoColmena = (p: PropsIcono) => (
+  <Base {...p}>
+    <path d="M5 9h14M4 14h16M6 19h12" />
+    <path d="M7 4h10l3 5-1 10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 9z" />
+  </Base>
+);
+
+export const IconoPersona = (p: PropsIcono) => (
+  <Base {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21a8 8 0 0 1 16 0" />
+  </Base>
+);
+
+export const IconoCerrar = (p: PropsIcono) => (
+  <Base {...p}>
+    <path d="M18 6 6 18M6 6l12 12" />
+  </Base>
+);
+
+export const IconoBorrarTecla = (p: PropsIcono) => (
+  <Base {...p}>
+    <path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z" />
+    <path d="m12 9 6 6M18 9l-6 6" />
+  </Base>
+);
+
+/** Disco: «guardado localmente». */
+export const IconoGuardado = (p: PropsIcono) => (
+  <Base {...p}>
+    <path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+    <path d="M7 3v5h8V3M7 21v-7h10v7" />
+  </Base>
+);
+
+export const IconoMas = (p: PropsIcono) => (
+  <Base {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Base>
+);

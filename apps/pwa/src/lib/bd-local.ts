@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Enmienda, RegistroCampo } from '@colmenapp/shared';
+import type { Coordenadas, Enmienda, RegistroCampo } from '@colmenapp/shared';
+import type { ValoresInspeccion } from './inspeccion';
 import { nuevoUuid } from './uuid';
 
 /**
@@ -76,6 +77,26 @@ export interface TareaLocal {
   actualizadoEn: number;
 }
 
+/**
+ * Inspección a medio hacer (docs/12, sección 4). Se guarda en cada paso: un
+ * teléfono que se bloquea, una llamada o un cierre de la aplicación no
+ * cuestan las respuestas ya dadas. Al completarse se convierte en un registro
+ * de la cola y el borrador desaparece, en la misma transacción.
+ */
+export interface BorradorInspeccion {
+  /** Será el `idCliente` del registro: la idempotencia empieza en el borrador. */
+  id: string;
+  colmenaId: string;
+  tipo: 'DIAGNOSTICO';
+  /** Último paso visitado, para reanudar donde se dejó. */
+  paso: number;
+  valores: ValoresInspeccion;
+  coordenadas: Coordenadas | null;
+  /** Inicio de la visita: será la fecha del evento. */
+  iniciadoEn: string;
+  actualizadoEn: number;
+}
+
 export interface MetadatoSincronizacion {
   /**
    * `perfil` guarda nombre, usuario y rol de quien inició sesión, para que la
@@ -93,6 +114,7 @@ class BaseDatosColmenApp extends Dexie {
   apiarios!: EntityTable<ApiarioLocal, 'id'>;
   tareas!: EntityTable<TareaLocal, 'id'>;
   metadatos!: EntityTable<MetadatoSincronizacion, 'clave'>;
+  borradores!: EntityTable<BorradorInspeccion, 'id'>;
 
   constructor() {
     super('colmenapp-oro');
@@ -107,6 +129,12 @@ class BaseDatosColmenApp extends Dexie {
       apiarios: 'id, nombre',
       tareas: 'id, apiarioId, colmenaId, [estado+fechaObjetivo]',
       metadatos: 'clave',
+    });
+
+    // Versión 2: borradores de inspección. Dexie agrega la tabla sin tocar
+    // las demás; lo que ya hay en el teléfono se conserva.
+    this.version(2).stores({
+      borradores: 'id, colmenaId, actualizadoEn',
     });
   }
 }
