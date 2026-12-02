@@ -9,25 +9,53 @@ import {
   Pulsador,
   recordarValor,
 } from '@/componentes/campos';
-import { PantallaCarga } from '@/componentes/estado';
-import { FormularioRegistro, PaginaRegistro } from '@/componentes/marco-registro';
+import { Esqueleto } from '@/componentes/esqueleto';
+import { FormularioRegistro, PaginaRegistro, migasRegistro } from '@/componentes/marco-registro';
+import { MarcoCampo } from '@/componentes/marco-campo';
 import type { ColmenaLocal } from '@/lib/bd-local';
+import { type EstadoBorrador, useBorrador } from '@/lib/borradores';
 import { MOTIVOS_SANIDAD as MOTIVOS, PRODUCTOS_SANIDAD as PRODUCTOS } from '@/lib/opciones';
 
 type Campo = 'productoAplicado' | 'motivo' | 'dosis' | 'unidadDosis';
 type Errores = { [C in Campo]?: string | undefined };
 
-/** RF-03 · Registro de sanidad y nutrición. */
-function FormularioSanidad({ colmena }: { colmena: ColmenaLocal }) {
-  const [productoAplicado, setProductoAplicado] = useState('');
-  const [motivo, setMotivo] = useState('');
-  const [dosis, setDosis] = useState(0);
-  const [unidadDosis, setUnidadDosis] = useState<UnidadDosis | null>(null);
-  const [diasRetiro, setDiasRetiro] = useState(0);
-  const [notas, setNotas] = useState('');
+interface ValoresSanidad {
+  productoAplicado?: string;
+  motivo?: string;
+  dosis?: number;
+  unidadDosis?: UnidadDosis;
+  diasRetiro?: number;
+  notas?: string;
+}
+
+function CamposSanidad({
+  colmena,
+  borrador,
+  inicial,
+}: {
+  colmena: ColmenaLocal;
+  borrador: EstadoBorrador;
+  inicial: ValoresSanidad;
+}) {
+  const [productoAplicado, setProductoAplicado] = useState(inicial.productoAplicado ?? '');
+  const [motivo, setMotivo] = useState(inicial.motivo ?? '');
+  const [dosis, setDosis] = useState(inicial.dosis ?? 0);
+  const [unidadDosis, setUnidadDosis] = useState<UnidadDosis | null>(inicial.unidadDosis ?? null);
+  const [diasRetiro, setDiasRetiro] = useState(inicial.diasRetiro ?? 0);
+  const [notas, setNotas] = useState(inicial.notas ?? '');
   const [errores, setErrores] = useState<Errores>({});
 
   const limpiar = (campo: Campo) => setErrores((p) => ({ ...p, [campo]: undefined }));
+
+  // Solo lo que el apicultor tocó: un formulario intacto no deja borrador.
+  const valores: ValoresSanidad = {
+    ...(productoAplicado.trim() ? { productoAplicado } : {}),
+    ...(motivo.trim() ? { motivo } : {}),
+    ...(dosis > 0 ? { dosis } : {}),
+    ...(unidadDosis ? { unidadDosis } : {}),
+    ...(diasRetiro > 0 ? { diasRetiro } : {}),
+    ...(notas.trim() ? { notas } : {}),
+  };
 
   const construir = () => {
     const producto = productoAplicado.trim();
@@ -58,6 +86,8 @@ function FormularioSanidad({ colmena }: { colmena: ColmenaLocal }) {
       tipo="SANIDAD"
       titulo="Sanidad y nutrición"
       colmena={colmena}
+      borrador={borrador}
+      valores={valores as Record<string, unknown>}
       construir={construir}
       datosFaltantes={Object.values(errores).filter(Boolean).length}
     >
@@ -138,9 +168,28 @@ function FormularioSanidad({ colmena }: { colmena: ColmenaLocal }) {
   );
 }
 
+/** RF-03 · Registro de sanidad y nutrición. */
+function FormularioSanidad({ colmena }: { colmena: ColmenaLocal }) {
+  const borrador = useBorrador(colmena.id, 'SANIDAD');
+  if (borrador.cargado === undefined) {
+    return (
+      <MarcoCampo titulo="Sanidad y nutrición" migas={migasRegistro(colmena, 'Sanidad y nutrición')} listo={false}>
+        <Esqueleto forma="formulario" />
+      </MarcoCampo>
+    );
+  }
+  return (
+    <CamposSanidad
+      colmena={colmena}
+      borrador={borrador}
+      inicial={(borrador.cargado?.valores ?? {}) as ValoresSanidad}
+    />
+  );
+}
+
 export default function PaginaSanidad() {
   return (
-    <Suspense fallback={<PantallaCarga />}>
+    <Suspense fallback={null}>
       <PaginaRegistro titulo="Sanidad y nutrición" Formulario={FormularioSanidad} />
     </Suspense>
   );

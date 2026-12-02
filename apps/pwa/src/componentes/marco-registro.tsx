@@ -351,10 +351,13 @@ export function DescartarBorrador({
   borrador,
   colmena,
   tipo,
+  alDescartar,
 }: {
   borrador: EstadoBorrador;
   colmena: ColmenaLocal;
   tipo: TipoRegistro;
+  /** Avisa al formulario para que no anuncie un borrador que ya no existe. */
+  alDescartar?: () => void;
 }) {
   const router = useRouter();
   const [abierta, setAbierta] = useState(false);
@@ -364,11 +367,12 @@ export function DescartarBorrador({
 
   const descartar = async () => {
     setAbierta(false);
+    alDescartar?.();
     const previo = await descartarBorrador(borrador.id);
     vibrar();
-    mostrarAviso(`Borrador de ${tarea} de ${colmena.codigo} descartado`, {
-      accion: previo
-        ? {
+    const deshacer = previo
+      ? {
+          accion: {
             etiqueta: 'Deshacer',
             alActivar: () => {
               void restaurarBorrador(previo).then(() => {
@@ -376,9 +380,10 @@ export function DescartarBorrador({
                 router.push(`${RUTA_TAREA[tipo]}?colmena=${colmena.id}`);
               });
             },
-          }
-        : undefined,
-    } as Parameters<typeof mostrarAviso>[1]);
+          },
+        }
+      : {};
+    mostrarAviso(`Borrador de ${tarea} de ${colmena.codigo} descartado`, deshacer);
     anotarDireccion('atras');
     router.push(`/colmena?id=${colmena.id}`);
   };
@@ -467,36 +472,41 @@ export function FormularioRegistro({
   const [problema, setProblema] = useState<string | null>(null);
   const [intentoIncompleto, setIntentoIncompleto] = useState(false);
   const [guardando, setGuardando] = useState(false);
-  const completado = useRef(false);
+  /** Guardado como registro o descartado: ya no hay borrador que anunciar. */
+  const terminado = useRef(false);
   const ultimos = useRef(valores);
   ultimos.current = valores;
   const conDatos = tieneDatos(valores);
+  const { guardarPronto, fijarCoordenadas } = borrador;
 
   // Guardado del borrador mientras se captura.
   const firma = JSON.stringify(valores);
   useEffect(() => {
-    if (completado.current || !tieneDatos(ultimos.current)) return;
-    borrador.guardarPronto(ultimos.current);
-  }, [firma, borrador]);
+    if (terminado.current || !tieneDatos(ultimos.current)) return;
+    guardarPronto(ultimos.current);
+  }, [firma, guardarPronto]);
 
   useEffect(() => {
     if (ubicacion.estado === 'lista' || ubicacion.estado === 'imprecisa') {
-      borrador.fijarCoordenadas(ubicacion.coordenadas);
+      fijarCoordenadas(ubicacion.coordenadas);
     }
-  }, [ubicacion, borrador]);
+  }, [ubicacion, fijarCoordenadas]);
 
   // Al salir sin terminar (incluido el gesto del sistema), se avisa en la
-  // pantalla de llegada que el registro quedó como borrador.
+  // pantalla de llegada que el registro quedó como borrador. Con referencias:
+  // una actualización del catálogo en segundo plano no debe dispararlo.
+  const contexto = useRef({ tipo, colmena, router });
+  contexto.current = { tipo, colmena, router };
   useEffect(
     () => () => {
-      if (!completado.current && tieneDatos(ultimos.current)) {
-        avisarBorradorPendiente(tipo, colmena, () => {
-          anotarDireccion('adelante');
-          router.push(`${RUTA_TAREA[tipo]}?colmena=${colmena.id}`);
-        });
-      }
+      if (terminado.current || !tieneDatos(ultimos.current)) return;
+      const c = contexto.current;
+      avisarBorradorPendiente(c.tipo, c.colmena, () => {
+        anotarDireccion('adelante');
+        c.router.push(`${RUTA_TAREA[c.tipo]}?colmena=${c.colmena.id}`);
+      });
     },
-    [tipo, colmena, router],
+    [],
   );
 
   const { interceptarSalida, hoja } = useSalidaConBorrador(
@@ -545,7 +555,7 @@ export function FormularioRegistro({
     setGuardando(true);
     try {
       await completarBorrador(borrador.id, resultado.data);
-      completado.current = true;
+      terminado.current = true;
       setGuardado(resultado.data);
       window.scrollTo({ top: 0 });
       // El envío no se espera: la confirmación ya no depende de la red.
@@ -594,7 +604,14 @@ export function FormularioRegistro({
         <>
           <div className="fila fila--extremos">
             <EstadoGps ubicacion={ubicacion} />
-            <DescartarBorrador borrador={borrador} colmena={colmena} tipo={tipo} />
+            <DescartarBorrador
+              borrador={borrador}
+              colmena={colmena}
+              tipo={tipo}
+              alDescartar={() => {
+                terminado.current = true;
+              }}
+            />
           </div>
           {children}
           {/* El resumen se actualiza al completar cada dato y desaparece solo. */}

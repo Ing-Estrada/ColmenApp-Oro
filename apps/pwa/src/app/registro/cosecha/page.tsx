@@ -9,22 +9,46 @@ import {
 } from '@colmenapp/shared';
 import { Suspense, useState } from 'react';
 import { DictadoNotas, GrupoOpciones, Pulsador } from '@/componentes/campos';
-import { PantallaCarga } from '@/componentes/estado';
-import { FormularioRegistro, PaginaRegistro } from '@/componentes/marco-registro';
+import { Esqueleto } from '@/componentes/esqueleto';
+import { FormularioRegistro, PaginaRegistro, migasRegistro } from '@/componentes/marco-registro';
+import { MarcoCampo } from '@/componentes/marco-campo';
 import type { ColmenaLocal } from '@/lib/bd-local';
+import { type EstadoBorrador, useBorrador } from '@/lib/borradores';
 
 type Campo = 'producto' | 'tipoMiel' | 'cantidadKg';
 type Errores = { [C in Campo]?: string | undefined };
 
-/** RF-02 · Registro de cosecha. */
-function FormularioCosecha({ colmena }: { colmena: ColmenaLocal }) {
-  const [producto, setProducto] = useState<ProductoCosecha | null>(null);
-  const [tipoMiel, setTipoMiel] = useState<TipoMiel | null>(null);
-  const [cantidadKg, setCantidadKg] = useState(0);
-  const [notas, setNotas] = useState('');
+interface ValoresCosecha {
+  producto?: ProductoCosecha;
+  tipoMiel?: TipoMiel;
+  cantidadKg?: number;
+  notas?: string;
+}
+
+function CamposCosecha({
+  colmena,
+  borrador,
+  inicial,
+}: {
+  colmena: ColmenaLocal;
+  borrador: EstadoBorrador;
+  inicial: ValoresCosecha;
+}) {
+  const [producto, setProducto] = useState<ProductoCosecha | null>(inicial.producto ?? null);
+  const [tipoMiel, setTipoMiel] = useState<TipoMiel | null>(inicial.tipoMiel ?? null);
+  const [cantidadKg, setCantidadKg] = useState(inicial.cantidadKg ?? 0);
+  const [notas, setNotas] = useState(inicial.notas ?? '');
   const [errores, setErrores] = useState<Errores>({});
 
   const limpiar = (campo: Campo) => setErrores((p) => ({ ...p, [campo]: undefined }));
+
+  // Solo lo que el apicultor tocó: un formulario intacto no deja borrador.
+  const valores: ValoresCosecha = {
+    ...(producto ? { producto } : {}),
+    ...(producto === 'MIEL' && tipoMiel ? { tipoMiel } : {}),
+    ...(cantidadKg > 0 ? { cantidadKg } : {}),
+    ...(notas.trim() ? { notas } : {}),
+  };
 
   const construir = () => {
     const e: Errores = {};
@@ -50,6 +74,8 @@ function FormularioCosecha({ colmena }: { colmena: ColmenaLocal }) {
       tipo="COSECHA"
       titulo="Cosecha"
       colmena={colmena}
+      borrador={borrador}
+      valores={valores as Record<string, unknown>}
       construir={construir}
       datosFaltantes={Object.values(errores).filter(Boolean).length}
     >
@@ -111,9 +137,28 @@ function FormularioCosecha({ colmena }: { colmena: ColmenaLocal }) {
   );
 }
 
+/** RF-02 · Registro de cosecha. */
+function FormularioCosecha({ colmena }: { colmena: ColmenaLocal }) {
+  const borrador = useBorrador(colmena.id, 'COSECHA');
+  if (borrador.cargado === undefined) {
+    return (
+      <MarcoCampo titulo="Cosecha" migas={migasRegistro(colmena, 'Cosecha')} listo={false}>
+        <Esqueleto forma="formulario" />
+      </MarcoCampo>
+    );
+  }
+  return (
+    <CamposCosecha
+      colmena={colmena}
+      borrador={borrador}
+      inicial={(borrador.cargado?.valores ?? {}) as ValoresCosecha}
+    />
+  );
+}
+
 export default function PaginaCosecha() {
   return (
-    <Suspense fallback={<PantallaCarga />}>
+    <Suspense fallback={null}>
       <PaginaRegistro titulo="Cosecha" Formulario={FormularioCosecha} />
     </Suspense>
   );
