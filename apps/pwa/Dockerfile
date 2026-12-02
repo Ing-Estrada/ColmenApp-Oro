@@ -11,10 +11,14 @@ RUN pnpm install --frozen-lockfile
 
 FROM deps AS build
 COPY . .
-ARG NEXT_PUBLIC_API_URL
-ARG NEXT_PUBLIC_APP_NAME
+# Se resuelven al compilar: Next.js incrusta las NEXT_PUBLIC_* en el código del
+# navegador y escribe el destino del reenvío a la API en el manifiesto de rutas.
+ARG NEXT_PUBLIC_API_URL=/api/v1
+ARG NEXT_PUBLIC_APP_NAME="ColmenApp Oro"
+ARG API_INTERNA_URL=http://api:3001
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_APP_NAME=$NEXT_PUBLIC_APP_NAME
+ENV API_INTERNA_URL=$API_INTERNA_URL
 RUN pnpm --filter @colmenapp/shared build \
  && pnpm --filter @colmenapp/pwa build
 

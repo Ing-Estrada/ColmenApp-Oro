@@ -65,7 +65,7 @@ El paso 5 no es opcional. Si alguna verificación falla, el sistema no cumple su
 - [ ] Respaldo automático programado y **restauración probada al menos una vez**
 - [ ] La PWA se instala correctamente en un celular Android
 - [ ] Registro de prueba creado sin conexión y sincronizado al recuperarla
-- [ ] Contraseña del primer administrador cambiada tras el primer ingreso
+- [ ] Contraseña del primer administrador cambiada tras el primer ingreso (Panel → «Mi cuenta»)
 
 ## 4. Respaldo
 
@@ -141,6 +141,9 @@ El rezago de sincronización merece atención particular: un aumento sostenido i
 | PWA no se instala | Falta HTTPS o el manifiesto no se sirve | Verifique el certificado y la ruta del manifiesto |
 | La exportación tarda demasiado | Rango de fechas muy amplio | Acote el rango; revise el plan de la consulta |
 | GPS no captura la ubicación | Permiso denegado o sin señal bajo dosel arbóreo | El registro continúa sin coordenadas; es el comportamiento previsto |
+| En el celular no hay GPS ni modo sin conexión | La PWA se abrió por `http://` con una IP de la red local | Use HTTPS (sección 10). Fuera de `localhost`, el navegador solo concede GPS y *service worker* con HTTPS |
+| La PWA responde 404 en `/api/v1/…` | Se compiló con `NEXT_PUBLIC_API_URL` convertida por Git Bash en una ruta de Windows | Deje la variable sin definir (por omisión `/api/v1`); la compilación ahora se detiene con este mensaje |
+| Un teléfono se perdió con la sesión abierta | — | Panel → Usuarios → «Cerrar sesiones» de esa persona; sus registros ya enviados no se pierden |
 
 ## 9. Capacitación
 
@@ -155,3 +158,40 @@ El cliente solicitó capacitación para 3 personas. Contenido mínimo:
 | Respaldo, restauración y actualizaciones | Administrador | 1 h |
 
 El segundo tema es el que más atención requiere. La inmutabilidad es correcta pero contraintuitiva: un usuario que no entienda la enmienda interpretará el sistema como defectuoso la primera vez que se equivoque al digitar.
+
+## 10. Probar en un celular de la red local (HTTPS)
+
+Fuera de `localhost`, el navegador del celular solo concede el GPS y el *service worker* (abrir sin señal) a páginas servidas por HTTPS con un certificado de confianza. Abrir `http://192.168.x.x:3000` muestra la aplicación, pero sin ubicación y sin modo sin conexión.
+
+La PWA reenvía `/api/v1` a la API (`NEXT_PUBLIC_API_URL` relativa, el valor por omisión), así que el navegador habla con un solo origen y basta un certificado. Para pruebas en la red local, `ops/https-local/servidor-https.mjs` crea una autoridad certificadora (CA) de desarrollo, emite el certificado para la IP del equipo y atiende HTTPS en el puerto 3443:
+
+```bash
+pnpm build                          # producción: en modo desarrollo no hay service worker
+pnpm --filter @colmenapp/api start  # consola 1: la API (lee el .env de la raíz)
+pnpm --filter @colmenapp/pwa start  # consola 2: la PWA
+pnpm https:local                    # consola 3: HTTPS en la red local
+```
+
+1. El script indica la dirección del Wi-Fi del equipo, por ejemplo `192.168.0.102`.
+2. En el celular, conectado al mismo Wi-Fi, abra `http://192.168.0.102:3080` y siga las instrucciones para instalar el certificado de la CA (en Android: Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado → **Certificado de CA**).
+3. Abra `https://192.168.0.102:3443` en Chrome.
+
+La CA se crea una sola vez, en `ops/https-local/certificados/` (excluida del control de versiones). Está restringida con *name constraints* a direcciones privadas y a `localhost`: aunque su llave se filtrara, no serviría para suplantar ningún sitio de internet. Al terminar las pruebas, quite el certificado del celular desde el mismo menú.
+
+Notas:
+
+- Si Windows pregunta, permita a Node.js el acceso en **redes privadas**.
+- Un antivirus que inspecciona el tráfico cifrado (por ejemplo, Kaspersky) reemplaza el certificado en las conexiones que salen **del propio equipo**; no afecta al celular.
+- No es para producción: allí el certificado lo emite Let's Encrypt (sección 1) en un proxy inverso que apunta a la PWA. Si ese proxy no corre en la misma máquina que la API, indique su dirección en `API_TRUST_PROXY` para que la bitácora registre la IP real de cada dispositivo.
+
+## 11. Tareas frecuentes del administrador
+
+| Tarea | Dónde | Observación |
+|---|---|---|
+| Carga inicial de colmenas desde Excel (RF-14) | Panel → Apiarios y colmenas → «Carga inicial desde Excel» | Descargue la plantilla o use su propio archivo con columnas «Apiario» y «Código». Primero se muestra la revisión fila por fila; si alguna tiene un error no se importa ninguna. La bitácora guarda el archivo, la hoja y la fila de cada colmena creada |
+| Dar de baja una colmena | Panel → Apiarios y colmenas → Estado «Perdida» o «Trasladada» | No se borra: su historial sigue consultable y sale del catálogo de campo en la siguiente actualización |
+| Trasladar una colmena a otro apiario | Panel → Apiarios y colmenas → Editar → Apiario | Los registros anteriores la siguen identificando por su código |
+| Crear un usuario (RF-15) | Panel → Usuarios → «Nuevo usuario» | La contraseña inicial se muestra una sola vez; pídale a la persona que la cambie en «Mi cuenta» |
+| Restablecer una contraseña olvidada | Panel → Usuarios → «Restablecer contraseña» | Genera una temporal de 16 caracteres fácil de dictar y cierra todas las sesiones de esa persona |
+| Retirar el acceso a alguien | Panel → Usuarios → «Desactivar» | Sus registros se conservan. El sistema impide desactivar al último administrador activo |
+| Corregir un dato mal registrado (RF-07) | Lo hace quien registró: en la colmena, «Corregir este registro» | El original no se modifica; la corrección queda con su motivo y se ve en el panel, en el Excel y en la bitácora |

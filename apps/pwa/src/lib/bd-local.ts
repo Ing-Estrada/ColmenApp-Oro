@@ -31,6 +31,7 @@ export interface RegistroLocal {
   sincronizadoEn: number | null;
 }
 
+/** Corrección de un registro (RF-07), en la misma cola que los registros. */
 export interface EnmiendaLocal {
   idCliente: string;
   datos: Enmienda;
@@ -39,6 +40,7 @@ export interface EnmiendaLocal {
   reintentarEn: number | null;
   mensajeError: string | null;
   creadoEn: number;
+  sincronizadoEn?: number | null;
 }
 
 /** Catálogo descargado para poder operar sin red. */
@@ -156,6 +158,38 @@ export async function guardarRegistroLocal(datos: RegistroCampo): Promise<void> 
   });
 }
 
+/**
+ * Guarda una corrección en el dispositivo (RF-07). Como el registro, queda a
+ * salvo de inmediato y se envía cuando haya señal; el original no se toca.
+ */
+export async function guardarEnmiendaLocal(datos: Enmienda): Promise<void> {
+  await bdLocal.enmiendas.put({
+    idCliente: datos.idCliente,
+    datos,
+    estado: 'PENDIENTE',
+    intentos: 0,
+    reintentarEn: Date.now(),
+    mensajeError: null,
+    creadoEn: Date.now(),
+    sincronizadoEn: null,
+  });
+}
+
+/** Lo que falta por enviar y lo rechazado, sumando registros y correcciones. */
+export async function contarCola(): Promise<{ porEnviar: number; revision: number }> {
+  const [registrosPorEnviar, registrosRevision, enmiendasPorEnviar, enmiendasRevision] =
+    await Promise.all([
+      bdLocal.registros.where('estado').anyOf('PENDIENTE', 'ENVIANDO').count(),
+      bdLocal.registros.where('estado').equals('REQUIERE_REVISION').count(),
+      bdLocal.enmiendas.where('estado').anyOf('PENDIENTE', 'ENVIANDO').count(),
+      bdLocal.enmiendas.where('estado').equals('REQUIERE_REVISION').count(),
+    ]);
+  return {
+    porEnviar: registrosPorEnviar + enmiendasPorEnviar,
+    revision: registrosRevision + enmiendasRevision,
+  };
+}
+
 /** Conteo por estado, para el indicador de la interfaz. */
 export async function contarPorEstado(): Promise<Record<EstadoLocal, number>> {
   const todos = await bdLocal.registros.toArray();
@@ -178,9 +212,15 @@ export async function contarPorEstado(): Promise<Record<EstadoLocal, number>> {
  */
 export async function purgarSincronizadosAntiguos(dias = 90): Promise<number> {
   const limite = Date.now() - dias * 86_400_000;
-  return bdLocal.registros
+  const registros = await bdLocal.registros
     .where('estado')
     .equals('SINCRONIZADO')
     .and((r) => r.sincronizadoEn !== null && r.sincronizadoEn < limite)
     .delete();
+  const enmiendas = await bdLocal.enmiendas
+    .where('estado')
+    .equals('SINCRONIZADO')
+    .and((e) => typeof e.sincronizadoEn === 'number' && e.sincronizadoEn < limite)
+    .delete();
+  return registros + enmiendas;
 }

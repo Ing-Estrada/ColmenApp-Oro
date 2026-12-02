@@ -1,4 +1,11 @@
-import { ETIQUETAS, type RegistroCampo, type RegistroVista } from '@colmenapp/shared';
+import {
+  type CambioCampo,
+  ETIQUETAS,
+  type RegistroCampo,
+  type RegistroVista,
+  type ValoresRegistro,
+  valoresDeRegistro,
+} from '@colmenapp/shared';
 import type { EstadoLocal } from './bd-local';
 
 const ZONA = 'America/Bogota';
@@ -13,6 +20,11 @@ const decimal = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 });
 
 export function formatearFechaHora(valor: string | number | Date): string {
   return fechaHora.format(new Date(valor));
+}
+
+/** Solo el día de un instante, en la hora de Colombia. */
+export function formatearFecha(valor: string | number | Date): string {
+  return soloFecha.format(new Date(valor));
 }
 
 /** Fecha de calendario «AAAA-MM-DD», sin desplazarla por la zona horaria. */
@@ -36,68 +48,104 @@ export function hoyIso(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(new Date());
 }
 
+/** Una corrección (RF-07) tal como se muestra en la línea de tiempo. */
+export interface CorreccionHistorial {
+  readonly idCliente: string;
+  readonly motivo: string;
+  readonly creadoEn: string;
+  readonly autor: string | null;
+  readonly cambios: readonly CambioCampo[];
+  readonly estado: EstadoLocal;
+  readonly mensajeError: string | null;
+}
+
 /** Registro listo para la línea de tiempo, venga del dispositivo o del servidor. */
 export interface ElementoHistorial {
   readonly idCliente: string;
   readonly tipo: RegistroCampo['tipo'];
   readonly fechaEvento: string;
-  readonly detalles: string[];
-  readonly notas: string | null;
+  /** Valores vigentes: el original con todas sus correcciones aplicadas. */
+  readonly valores: ValoresRegistro;
   readonly estado: EstadoLocal;
   readonly registradoPor: string | null;
-  readonly enmiendas: number;
+  /** Lo hizo quien usa el dispositivo: solo así puede corregirlo (RF-07). */
+  readonly propio: boolean;
+  readonly correcciones: readonly CorreccionHistorial[];
   readonly mensajeError: string | null;
 }
 
-export function detallesDeRegistro(r: RegistroCampo): string[] {
+/** Observaciones de un registro del servidor, en la forma común. */
+export function valoresDeVista(r: RegistroVista): ValoresRegistro | null {
   switch (r.tipo) {
     case 'DIAGNOSTICO':
+      if (!r.estadoCamaraCria || r.numeroCuadros === null || !r.postura || !r.reservasMiel || !r.temperamento) {
+        return null;
+      }
+      return {
+        tipo: 'DIAGNOSTICO',
+        estadoCamaraCria: r.estadoCamaraCria,
+        numeroCuadros: r.numeroCuadros,
+        postura: r.postura,
+        reservasMiel: r.reservasMiel,
+        temperamento: r.temperamento,
+        faltantes: r.faltantes,
+        notas: r.notas,
+      };
+    case 'COSECHA':
+      if (!r.producto || r.cantidadKg === null) return null;
+      return {
+        tipo: 'COSECHA',
+        producto: r.producto,
+        cantidadKg: r.cantidadKg,
+        tipoMiel: r.tipoMiel,
+        notas: r.notas,
+      };
+    case 'SANIDAD':
+      if (!r.productoAplicado || !r.motivo || r.dosis === null || !r.unidadDosis) return null;
+      return {
+        tipo: 'SANIDAD',
+        productoAplicado: r.productoAplicado,
+        motivo: r.motivo,
+        dosis: r.dosis,
+        unidadDosis: r.unidadDosis,
+        diasRetiro: r.diasRetiro,
+        notas: r.notas,
+      };
+  }
+}
+
+export function detallesDeValores(v: ValoresRegistro): string[] {
+  switch (v.tipo) {
+    case 'DIAGNOSTICO':
       return [
-        `Cámara de cría: ${ETIQUETAS.estadoCamaraCria[r.estadoCamaraCria]}`,
-        `${String(r.numeroCuadros)} cuadros`,
-        ETIQUETAS.postura[r.postura],
-        `Reservas de miel: ${ETIQUETAS.nivelReservaMiel[r.reservasMiel]}`,
-        `Temperamento: ${ETIQUETAS.temperamento[r.temperamento]}`,
-        ...(r.faltantes?.length ? [`Faltantes: ${r.faltantes.join(', ')}`] : []),
+        `Cámara de cría: ${ETIQUETAS.estadoCamaraCria[v.estadoCamaraCria]}`,
+        `${String(v.numeroCuadros)} cuadros`,
+        ETIQUETAS.postura[v.postura],
+        `Reservas de miel: ${ETIQUETAS.nivelReservaMiel[v.reservasMiel]}`,
+        `Temperamento: ${ETIQUETAS.temperamento[v.temperamento]}`,
+        ...(v.faltantes.length ? [`Faltantes: ${v.faltantes.join(', ')}`] : []),
       ];
     case 'COSECHA':
       return [
-        `${ETIQUETAS.productoCosecha[r.producto]}: ${formatearNumero(r.cantidadKg)} kg`,
-        ...(r.tipoMiel ? [ETIQUETAS.tipoMiel[r.tipoMiel]] : []),
+        `${ETIQUETAS.productoCosecha[v.producto]}: ${formatearNumero(v.cantidadKg)} kg`,
+        ...(v.tipoMiel ? [ETIQUETAS.tipoMiel[v.tipoMiel]] : []),
       ];
     case 'SANIDAD':
       return [
-        `${r.productoAplicado} — ${formatearNumero(r.dosis)} ${ETIQUETAS.unidadDosis[r.unidadDosis]}`,
-        `Motivo: ${r.motivo}`,
-        ...(r.diasRetiro !== undefined ? [`Retiro: ${String(r.diasRetiro)} días`] : []),
+        `${v.productoAplicado} — ${formatearNumero(v.dosis)} ${ETIQUETAS.unidadDosis[v.unidadDosis]}`,
+        `Motivo: ${v.motivo}`,
+        ...(v.diasRetiro !== null ? [`Retiro: ${String(v.diasRetiro)} días`] : []),
       ];
   }
 }
 
+export function detallesDeRegistro(r: RegistroCampo): string[] {
+  return detallesDeValores(valoresDeRegistro(r));
+}
+
 export function detallesDeVista(r: RegistroVista): string[] {
-  const d: string[] = [];
-  if (r.tipo === 'DIAGNOSTICO') {
-    if (r.estadoCamaraCria) d.push(`Cámara de cría: ${ETIQUETAS.estadoCamaraCria[r.estadoCamaraCria]}`);
-    if (r.numeroCuadros !== null) d.push(`${String(r.numeroCuadros)} cuadros`);
-    if (r.postura) d.push(ETIQUETAS.postura[r.postura]);
-    if (r.reservasMiel) d.push(`Reservas de miel: ${ETIQUETAS.nivelReservaMiel[r.reservasMiel]}`);
-    if (r.temperamento) d.push(`Temperamento: ${ETIQUETAS.temperamento[r.temperamento]}`);
-    if (r.faltantes.length) d.push(`Faltantes: ${r.faltantes.join(', ')}`);
-  } else if (r.tipo === 'COSECHA') {
-    if (r.producto && r.cantidadKg !== null) {
-      d.push(`${ETIQUETAS.productoCosecha[r.producto]}: ${formatearNumero(r.cantidadKg)} kg`);
-    }
-    if (r.tipoMiel) d.push(ETIQUETAS.tipoMiel[r.tipoMiel]);
-  } else {
-    if (r.productoAplicado && r.dosis !== null && r.unidadDosis) {
-      d.push(
-        `${r.productoAplicado} — ${formatearNumero(r.dosis)} ${ETIQUETAS.unidadDosis[r.unidadDosis]}`,
-      );
-    }
-    if (r.motivo) d.push(`Motivo: ${r.motivo}`);
-    if (r.diasRetiro !== null) d.push(`Retiro: ${String(r.diasRetiro)} días`);
-  }
-  return d;
+  const v = valoresDeVista(r);
+  return v ? detallesDeValores(v) : [];
 }
 
 export const ETIQUETA_ESTADO_LOCAL: Record<EstadoLocal, string> = {

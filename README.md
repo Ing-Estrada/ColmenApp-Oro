@@ -129,6 +129,8 @@ Documentación interactiva de la API: `http://localhost:3001/docs` (solo en ento
 | `pnpm test` | Pruebas unitarias y de integración |
 | `pnpm test:e2e` | Pruebas E2E con Playwright, incluido el modo sin conexión |
 | `pnpm build` | Compilación de producción |
+| `pnpm https:local` | HTTPS en la red local para probar en un celular ([docs/07](docs/07-despliegue-y-operacion.md), sección 10) |
+| `pnpm --filter @colmenapp/api usuario:crear -- --usuario=… --rol=… --nombre="…"` | Crea un usuario desde la consola (el primer administrador) |
 | `make backup` | Respaldo lógico de la base de datos |
 
 ## 8. Trazabilidad requisito → código

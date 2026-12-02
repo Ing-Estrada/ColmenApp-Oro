@@ -10,13 +10,37 @@ import { useSesion } from '@/lib/sesion';
 
 const SECCIONES = [
   { ruta: '/panel', nombre: 'Registros y reportes' },
+  { ruta: '/panel/productividad', nombre: 'Más productoras' },
   { ruta: '/panel/actividades', nombre: 'Actividades' },
+  { ruta: '/panel/estructura', nombre: 'Apiarios y colmenas' },
+  { ruta: '/panel/usuarios', nombre: 'Usuarios' },
   { ruta: '/panel/auditoria', nombre: 'Bitácora' },
 ] as const;
 
-function NavegacionPanel() {
+/** Quién tiene la sesión, su cuenta y la salida, en la franja superior. */
+function CuentaPanel() {
   const ruta = usePathname();
   const { usuario, cerrarSesion } = useSesion();
+  return (
+    <div className="encabezado__cuenta">
+      <span className="encabezado__usuario">{usuario?.nombreCompleto}</span>
+      <Link
+        href="/panel/cuenta"
+        className="boton-icono"
+        aria-current={ruta === '/panel/cuenta' ? 'page' : undefined}
+      >
+        Mi cuenta
+      </Link>
+      <button type="button" className="boton-icono" onClick={() => void cerrarSesion()}>
+        <IconoSalir tamano={20} />
+        Salir
+      </button>
+    </div>
+  );
+}
+
+function NavegacionPanel() {
+  const ruta = usePathname();
 
   return (
     <nav className="panel-nav" aria-label="Secciones del panel">
@@ -28,15 +52,6 @@ function NavegacionPanel() {
             </Link>
           </li>
         ))}
-        <li style={{ marginLeft: 'auto' }} className="fila">
-          <span className="texto-suave" style={{ whiteSpace: 'nowrap' }}>
-            {usuario?.nombreCompleto}
-          </span>
-          <button type="button" className="boton-icono" onClick={() => void cerrarSesion()}>
-            <IconoSalir tamano={20} />
-            Salir
-          </button>
-        </li>
       </ul>
     </nav>
   );
@@ -47,7 +62,7 @@ export default function DisenoPanel({ children }: { children: ReactNode }) {
   return (
     <Protegida rol="ADMINISTRADOR">
       <div className="panel">
-        <Encabezado titulo="Panel del administrador" />
+        <Encabezado titulo="Panel del administrador" acciones={<CuentaPanel />} />
         <NavegacionPanel />
         {children}
       </div>

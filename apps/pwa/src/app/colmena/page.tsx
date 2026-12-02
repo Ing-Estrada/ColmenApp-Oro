@@ -1,6 +1,6 @@
 'use client';
 
-import { ETIQUETAS, type Pagina, type RegistroVista } from '@colmenapp/shared';
+import { ETIQUETAS, type Pagina, type RegistroVista, describirCambio } from '@colmenapp/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -12,27 +12,29 @@ import { Protegida } from '@/componentes/protegida';
 import { ListaTareas } from '@/componentes/tareas';
 import { ErrorApi, apiJson, consulta } from '@/lib/api';
 import { bdLocal } from '@/lib/bd-local';
-import {
-  type ElementoHistorial,
-  detallesDeRegistro,
-  detallesDeVista,
-  formatearFechaHora,
-} from '@/lib/formato';
+import { historial } from '@/lib/correcciones';
+import { detallesDeValores, formatearFechaHora } from '@/lib/formato';
+import { useSesion } from '@/lib/sesion';
 
 /**
  * Línea de tiempo de la colmena (RF-09): «qué le hice». Une lo guardado en el
  * dispositivo —con su estado de envío— y, si hay red, lo que ya está en el
- * servidor, incluido lo registrado desde otros dispositivos.
+ * servidor, incluido lo registrado desde otros dispositivos. Cada registro
+ * muestra su valor vigente y, si fue corregido, qué cambió y por qué (RF-07).
  */
 function Historial({ colmenaId }: { colmenaId: string }) {
   const enLinea = useEnLinea();
+  const { usuario } = useSesion();
   const [remotos, setRemotos] = useState<RegistroVista[] | null>(null);
   const [errorRemoto, setErrorRemoto] = useState<string | null>(null);
 
-  const locales = useLiveQuery(
-    () => bdLocal.registros.filter((r) => r.datos.colmenaId === colmenaId).toArray(),
-    [colmenaId],
-  );
+  const locales = useLiveQuery(async () => {
+    const registros = await bdLocal.registros
+      .filter((r) => r.datos.colmenaId === colmenaId)
+      .toArray();
+    const enmiendas = await bdLocal.enmiendas.toArray();
+    return { registros, enmiendas };
+  }, [colmenaId]);
 
   useEffect(() => {
     if (!enLinea) return;
@@ -54,35 +56,12 @@ function Historial({ colmenaId }: { colmenaId: string }) {
 
   if (!locales) return <PantallaCarga texto="Cargando historial…" />;
 
-  const porId = new Map<string, ElementoHistorial>();
-  for (const r of locales) {
-    porId.set(r.idCliente, {
-      idCliente: r.idCliente,
-      tipo: r.datos.tipo,
-      fechaEvento: r.datos.fechaEvento,
-      detalles: detallesDeRegistro(r.datos),
-      notas: r.datos.notas ?? null,
-      estado: r.estado,
-      registradoPor: null,
-      enmiendas: 0,
-      mensajeError: r.mensajeError,
-    });
-  }
-  for (const r of remotos ?? []) {
-    const local = porId.get(r.idCliente);
-    porId.set(r.idCliente, {
-      idCliente: r.idCliente,
-      tipo: r.tipo,
-      fechaEvento: r.fechaEvento,
-      detalles: local?.detalles ?? detallesDeVista(r),
-      notas: r.notas,
-      estado: 'SINCRONIZADO',
-      registradoPor: r.registradoPor,
-      enmiendas: r.enmiendas,
-      mensajeError: null,
-    });
-  }
-  const elementos = [...porId.values()].sort((a, b) => b.fechaEvento.localeCompare(a.fechaEvento));
+  const elementos = historial(
+    locales.registros,
+    remotos,
+    locales.enmiendas,
+    usuario?.id ?? null,
+  );
 
   return (
     <div className="pila">
@@ -104,19 +83,51 @@ function Historial({ colmenaId }: { colmenaId: string }) {
                 <span className="texto-suave">{formatearFechaHora(e.fechaEvento)}</span>
               </div>
               <ul className="linea-tiempo__detalles">
-                {e.detalles.map((d) => (
+                {detallesDeValores(e.valores).map((d) => (
                   <li key={d}>{d}</li>
                 ))}
               </ul>
-              {e.notas ? <p className="texto-suave">«{e.notas}»</p> : null}
+              {e.valores.notas ? <p className="texto-suave">«{e.valores.notas}»</p> : null}
+              {e.correcciones.length > 0 ? (
+                <div className="correcciones">
+                  <span className="insignia">
+                    {e.correcciones.length === 1
+                      ? 'Corregido'
+                      : `Corregido ${String(e.correcciones.length)} veces`}
+                  </span>
+                  <ul className="lista-sin-estilo">
+                    {e.correcciones.map((c) => (
+                      <li key={c.idCliente} className="correcciones__elemento">
+                        {c.cambios.map((cambio) => (
+                          <span key={cambio.campo} className="correcciones__cambio">
+                            {describirCambio(cambio)}
+                          </span>
+                        ))}
+                        <span className="texto-suave">
+                          Motivo: {c.motivo} · {formatearFechaHora(c.creadoEn)}
+                        </span>
+                        {c.estado !== 'SINCRONIZADO' ? <IndicadorEstado estado={c.estado} /> : null}
+                        {c.mensajeError && c.estado === 'REQUIERE_REVISION' ? (
+                          <span className="campo__error">{c.mensajeError}</span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               <div className="fila" style={{ justifyContent: 'space-between' }}>
                 <IndicadorEstado estado={e.estado} />
-                <span className="texto-suave">
-                  {e.registradoPor ?? ''}
-                  {e.enmiendas > 0 ? ' · Con corrección' : ''}
-                </span>
+                <span className="texto-suave">{e.registradoPor ?? ''}</span>
               </div>
               {e.mensajeError ? <p className="campo__error">{e.mensajeError}</p> : null}
+              {e.propio && e.estado !== 'REQUIERE_REVISION' ? (
+                <Link
+                  href={`/registro/correccion?registro=${e.idCliente}&colmena=${colmenaId}`}
+                  className="boton boton--secundario"
+                >
+                  Corregir este registro
+                </Link>
+              ) : null}
             </li>
           ))}
         </ol>

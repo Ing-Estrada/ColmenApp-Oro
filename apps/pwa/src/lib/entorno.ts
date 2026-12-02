@@ -1,6 +1,10 @@
 /** Configuración pública, resuelta en tiempo de compilación por Next.js. */
 
-export const URL_API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
+/**
+ * Por omisión, la API en el mismo origen: el servidor de la PWA reenvía
+ * /api/v1 a la API (next.config.ts). Una URL absoluta la llama directo, con CORS.
+ */
+export const URL_API = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
 
 export const NOMBRE_APP = process.env.NEXT_PUBLIC_APP_NAME ?? 'ColmenApp Oro';
 

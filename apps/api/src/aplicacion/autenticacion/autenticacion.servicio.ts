@@ -1,19 +1,24 @@
 import { randomBytes } from 'node:crypto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { hash, verify } from 'argon2';
-import type { Credenciales, Sesion, UsuarioSesion } from '@colmenapp/shared';
+import type {
+  CambiarContrasena,
+  Credenciales,
+  Sesion,
+  UsuarioSesion,
+} from '@colmenapp/shared';
 import { AuditoriaServicio } from '../../infraestructura/auditoria/auditoria.servicio';
 import { TokensServicio } from '../../infraestructura/autenticacion/tokens.servicio';
 import { PrismaServicio } from '../../infraestructura/prisma/prisma.servicio';
 import type { ContextoPeticion } from '../../presentacion/peticion';
 
 /** Parámetros de Argon2id según OWASP; los mismos del seed. */
-const ARGON2 = { type: 2, memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
+export const ARGON2 = { type: 2, memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
 
 /** Ventana en que un token recién rotado se considera carrera y no reutilización. */
 const MARGEN_CARRERA_MS = 10_000;
 
-const CREDENCIALES_INVALIDAS ='Usuario o contraseña incorrectos.';
+const CREDENCIALES_INVALIDAS = 'Usuario o contraseña incorrectos.';
 const SESION_INVALIDA = 'Su sesión terminó. Ingrese de nuevo con su usuario y contraseña.';
 
 export interface ResultadoSesion {
@@ -140,6 +145,64 @@ export class AutenticacionServicio {
       entidadId: sesion.usuarioId,
       ...contexto,
     });
+  }
+
+  /**
+   * Cambio de la propia contraseña (RF-15). Exige la actual, cierra todas las
+   * demás sesiones del usuario —un tercero que la conociera queda fuera— y
+   * abre una nueva para el dispositivo desde el que se hizo el cambio.
+   *
+   * Una contraseña actual incorrecta responde 400 y no 401: el cliente
+   * interpreta 401 como «sesión terminada» y llevaría al usuario al ingreso.
+   */
+  async cambiarContrasena(
+    usuarioId: string,
+    datos: CambiarContrasena,
+    contexto: ContextoPeticion,
+  ): Promise<ResultadoSesion> {
+    const usuario = await this.prisma.usuario.findUnique({ where: { id: usuarioId } });
+    if (!usuario || !usuario.activo) throw new UnauthorizedException(SESION_INVALIDA);
+
+    const valida = await verify(usuario.contrasenaHash, datos.contrasenaActual).catch(() => false);
+    if (!valida) {
+      await this.auditoria.asentar({
+        actorId: usuario.id,
+        accion: 'INTENTO_MODIFICACION_BLOQUEADO',
+        entidad: 'usuario',
+        entidadId: usuario.id,
+        detalle: { motivo: 'cambio_contrasena_con_actual_incorrecta' },
+        ...contexto,
+      });
+      throw new BadRequestException({
+        mensaje: 'La contraseña actual no es correcta.',
+        errores: { contrasenaActual: ['La contraseña actual no es correcta.'] },
+      });
+    }
+
+    const [actualizado] = await this.prisma.$transaction([
+      this.prisma.usuario.update({
+        where: { id: usuario.id },
+        data: {
+          contrasenaHash: await hash(datos.contrasenaNueva, ARGON2),
+          versionSesion: { increment: 1 },
+        },
+      }),
+      this.prisma.sesionRefresco.updateMany({
+        where: { usuarioId: usuario.id, revocadaEn: null },
+        data: { revocadaEn: new Date() },
+      }),
+    ]);
+
+    await this.auditoria.asentar({
+      actorId: usuario.id,
+      accion: 'CAMBIO_CONTRASENA',
+      entidad: 'usuario',
+      entidadId: usuario.id,
+      detalle: { motivo: 'cambio_por_el_propio_usuario' },
+      ...contexto,
+    });
+
+    return this.abrirSesion(actualizado);
   }
 
   private async abrirSesion(

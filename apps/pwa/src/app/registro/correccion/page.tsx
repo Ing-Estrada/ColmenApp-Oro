@@ -1,0 +1,546 @@
+'use client';
+
+import {
+  type CambioCampo,
+  ESTADOS_CAMARA_CRIA,
+  ETIQUETAS,
+  NIVELES_RESERVA_MIEL,
+  POSTURAS,
+  PRODUCTOS_COSECHA,
+  type RegistroVista,
+  TEMPERAMENTOS,
+  TIPOS_MIEL,
+  UNIDADES_DOSIS,
+  type ValoresRegistro,
+  describirCambio,
+  describirValor,
+  esquemaEnmienda,
+  validarCorreccion,
+} from '@colmenapp/shared';
+import { useLiveQuery } from 'dexie-react-hooks';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import {
+  DictadoNotas,
+  GrupoOpciones,
+  OpcionSugerida,
+  Pulsador,
+  SeleccionMultiple,
+} from '@/componentes/campos';
+import { Encabezado, useEnLinea } from '@/componentes/encabezado';
+import { Aviso, IndicadorEstado, PantallaCarga } from '@/componentes/estado';
+import { IconoCheck } from '@/componentes/iconos';
+import { Protegida } from '@/componentes/protegida';
+import { ErrorApi, apiJson, obtenerTokenAcceso } from '@/lib/api';
+import { type ColmenaLocal, bdLocal, guardarEnmiendaLocal } from '@/lib/bd-local';
+import { sincronizar } from '@/lib/cola-sincronizacion';
+import { combinar, diferencias } from '@/lib/correcciones';
+import { detallesDeValores, formatearFechaHora } from '@/lib/formato';
+import {
+  FALTANTES,
+  MOTIVOS_CORRECCION,
+  MOTIVOS_SANIDAD,
+  PRODUCTOS_SANIDAD,
+} from '@/lib/opciones';
+import { useSesion } from '@/lib/sesion';
+import { nuevoUuid } from '@/lib/uuid';
+
+/** «Registrado: Bueno», o «Antes: Bueno» cuando el apicultor ya lo cambió. */
+function ayuda(campo: string, vigentes: ValoresRegistro, editados: ValoresRegistro): string {
+  const antes = (vigentes as unknown as Record<string, unknown>)[campo];
+  const ahora = (editados as unknown as Record<string, unknown>)[campo];
+  const cambiado = JSON.stringify(antes) !== JSON.stringify(ahora);
+  return `${cambiado ? 'Cambiado. Antes' : 'Registrado'}: ${describirValor(campo, antes)}`;
+}
+
+/**
+ * Campos del registro, con los mismos controles del formulario original y
+ * partiendo de los valores vigentes: el apicultor solo toca lo que cambia.
+ */
+function CamposCorreccion({
+  vigentes,
+  editados,
+  cambiar,
+  notas,
+  setNotas,
+}: {
+  vigentes: ValoresRegistro;
+  editados: ValoresRegistro;
+  cambiar: (parcial: Partial<ValoresRegistro>) => void;
+  notas: string;
+  setNotas: (v: string) => void;
+}) {
+  const notasCampo = (
+    <DictadoNotas
+      id="notas"
+      etiqueta="Notas"
+      ayuda={`Registrado: ${describirValor('notas', vigentes.notas)}`}
+      valor={notas}
+      alCambiar={setNotas}
+      maximo={vigentes.tipo === 'DIAGNOSTICO' ? 2_000 : 1_000}
+    />
+  );
+
+  if (editados.tipo === 'DIAGNOSTICO') {
+    const opcionesFaltantes = [
+      ...FALTANTES,
+      ...editados.faltantes.filter((f) => !(FALTANTES as readonly string[]).includes(f)),
+    ];
+    return (
+      <>
+        <GrupoOpciones
+          id="estadoCamaraCria"
+          etiqueta="Estado de la cámara de cría"
+          ayuda={ayuda('estadoCamaraCria', vigentes, editados)}
+          opciones={ESTADOS_CAMARA_CRIA}
+          etiquetas={ETIQUETAS.estadoCamaraCria}
+          valor={editados.estadoCamaraCria}
+          alCambiar={(v) => cambiar({ estadoCamaraCria: v })}
+          dosColumnas
+        />
+        <Pulsador
+          id="numeroCuadros"
+          etiqueta="Número de cuadros"
+          ayuda={ayuda('numeroCuadros', vigentes, editados)}
+          valor={editados.numeroCuadros}
+          alCambiar={(v) => cambiar({ numeroCuadros: v })}
+          min={0}
+          max={40}
+          paso={1}
+          unidad="cuadros"
+        />
+        <GrupoOpciones
+          id="postura"
+          etiqueta="Postura"
+          ayuda={ayuda('postura', vigentes, editados)}
+          opciones={POSTURAS}
+          etiquetas={ETIQUETAS.postura}
+          valor={editados.postura}
+          alCambiar={(v) => cambiar({ postura: v })}
+          dosColumnas
+        />
+        <GrupoOpciones
+          id="reservasMiel"
+          etiqueta="Reservas de miel"
+          ayuda={ayuda('reservasMiel', vigentes, editados)}
+          opciones={NIVELES_RESERVA_MIEL}
+          etiquetas={ETIQUETAS.nivelReservaMiel}
+          valor={editados.reservasMiel}
+          alCambiar={(v) => cambiar({ reservasMiel: v })}
+          dosColumnas
+        />
+        <GrupoOpciones
+          id="temperamento"
+          etiqueta="Temperamento de la colonia"
+          ayuda={ayuda('temperamento', vigentes, editados)}
+          opciones={TEMPERAMENTOS}
+          etiquetas={ETIQUETAS.temperamento}
+          valor={editados.temperamento}
+          alCambiar={(v) => cambiar({ temperamento: v })}
+        />
+        <SeleccionMultiple
+          id="faltantes"
+          etiqueta="¿Qué le falta a la colmena?"
+          ayuda={ayuda('faltantes', vigentes, editados)}
+          opciones={opcionesFaltantes}
+          valores={[...editados.faltantes]}
+          alCambiar={(v) => cambiar({ faltantes: v })}
+        />
+        {notasCampo}
+      </>
+    );
+  }
+
+  if (editados.tipo === 'COSECHA') {
+    return (
+      <>
+        <GrupoOpciones
+          id="producto"
+          etiqueta="Producto cosechado"
+          ayuda={ayuda('producto', vigentes, editados)}
+          opciones={PRODUCTOS_COSECHA}
+          etiquetas={ETIQUETAS.productoCosecha}
+          valor={editados.producto}
+          alCambiar={(v) =>
+            // El tipo de miel solo existe para miel (misma regla del registro).
+            cambiar(v === 'MIEL' ? { producto: v } : { producto: v, tipoMiel: null })
+          }
+        />
+        {editados.producto === 'MIEL' ? (
+          <GrupoOpciones
+            id="tipoMiel"
+            etiqueta="Tipo de miel"
+            ayuda={ayuda('tipoMiel', vigentes, editados)}
+            opciones={TIPOS_MIEL}
+            etiquetas={ETIQUETAS.tipoMiel}
+            valor={editados.tipoMiel}
+            alCambiar={(v) => cambiar({ tipoMiel: v })}
+          />
+        ) : null}
+        <Pulsador
+          id="cantidadKg"
+          etiqueta="Cantidad cosechada"
+          ayuda={ayuda('cantidadKg', vigentes, editados)}
+          valor={editados.cantidadKg}
+          alCambiar={(v) => cambiar({ cantidadKg: v })}
+          min={0}
+          max={100}
+          paso={1}
+          pasoFino={0.1}
+          decimales={2}
+          unidad="kg"
+          permitirTeclado
+        />
+        {notasCampo}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <OpcionSugerida
+        id="productoAplicado"
+        etiqueta="Producto aplicado"
+        ayuda={ayuda('productoAplicado', vigentes, editados)}
+        sugerencias={PRODUCTOS_SANIDAD}
+        valor={editados.productoAplicado}
+        alCambiar={(v) => cambiar({ productoAplicado: v })}
+        maximo={120}
+      />
+      <OpcionSugerida
+        id="motivo"
+        etiqueta="Enfermedad o motivo"
+        ayuda={ayuda('motivo', vigentes, editados)}
+        sugerencias={MOTIVOS_SANIDAD}
+        valor={editados.motivo}
+        alCambiar={(v) => cambiar({ motivo: v })}
+        maximo={200}
+      />
+      <Pulsador
+        id="dosis"
+        etiqueta="Dosis"
+        ayuda={ayuda('dosis', vigentes, editados)}
+        valor={editados.dosis}
+        alCambiar={(v) => cambiar({ dosis: v })}
+        min={0}
+        max={100_000}
+        paso={1}
+        pasoFino={0.5}
+        decimales={2}
+        unidad={ETIQUETAS.unidadDosis[editados.unidadDosis]}
+        permitirTeclado
+      />
+      <GrupoOpciones
+        id="unidadDosis"
+        etiqueta="Unidad de la dosis"
+        ayuda={ayuda('unidadDosis', vigentes, editados)}
+        opciones={UNIDADES_DOSIS}
+        etiquetas={ETIQUETAS.unidadDosis}
+        valor={editados.unidadDosis}
+        alCambiar={(v) => cambiar({ unidadDosis: v })}
+      />
+      <Pulsador
+        id="diasRetiro"
+        etiqueta="Días de retiro antes de cosechar"
+        ayuda={ayuda('diasRetiro', vigentes, editados)}
+        valor={editados.diasRetiro ?? 0}
+        alCambiar={(v) => cambiar({ diasRetiro: v })}
+        min={0}
+        max={365}
+        paso={1}
+        unidad="días"
+      />
+      {notasCampo}
+    </>
+  );
+}
+
+function Confirmacion({ cambios, colmena }: { cambios: CambioCampo[]; colmena: ColmenaLocal }) {
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => titulo.current?.focus(), []);
+  return (
+    <div className="confirmacion">
+      <span className="confirmacion__icono">
+        <IconoCheck tamano={56} />
+      </span>
+      <h2 ref={titulo} tabIndex={-1}>
+        Corrección guardada en el dispositivo
+      </h2>
+      <ul className="lista-sin-estilo" style={{ textAlign: 'left' }}>
+        {cambios.map((c) => (
+          <li key={c.campo}>{describirCambio(c)}</li>
+        ))}
+      </ul>
+      <p>
+        El registro original se conserva; el administrador verá ambos. Se enviará solo cuando
+        haya señal.
+      </p>
+      <div className="botonera" style={{ width: '100%' }}>
+        <Link href={`/colmena?id=${colmena.id}`} className="boton boton--primario">
+          Volver a la colmena {colmena.codigo}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function FormularioCorreccion({
+  idCliente,
+  colmena,
+  vigentes,
+  fechaEvento,
+}: {
+  idCliente: string;
+  colmena: ColmenaLocal;
+  vigentes: ValoresRegistro;
+  fechaEvento: string;
+}) {
+  const [editados, setEditados] = useState<ValoresRegistro>(vigentes);
+  const [notas, setNotas] = useState(vigentes.notas ?? '');
+  const [motivo, setMotivo] = useState('');
+  const [problema, setProblema] = useState<string | null>(null);
+  const [errorMotivo, setErrorMotivo] = useState<string | undefined>(undefined);
+  const [guardando, setGuardando] = useState(false);
+  const [guardado, setGuardado] = useState<CambioCampo[] | null>(null);
+
+  const cambiar = (parcial: Partial<ValoresRegistro>) =>
+    setEditados((previo) => ({ ...previo, ...parcial }) as ValoresRegistro);
+
+  const guardar = async () => {
+    setProblema(null);
+    const finales = { ...editados, notas: notas.trim() || null } as ValoresRegistro;
+    const correcciones = diferencias(vigentes, finales);
+
+    if (Object.keys(correcciones).length === 0) {
+      setProblema('No cambió ningún dato. Toque el valor correcto antes de guardar.');
+      return;
+    }
+    if (motivo.trim().length < 3) {
+      setErrorMotivo('Toque el motivo de la corrección o escriba cuál en «Otro».');
+      document.getElementById('campo-motivoCorreccion')?.scrollIntoView({ block: 'center' });
+      return;
+    }
+
+    const resultado = validarCorreccion(vigentes, correcciones);
+    if (!resultado.valido) {
+      setProblema(resultado.mensaje);
+      return;
+    }
+
+    const enmienda = esquemaEnmienda.safeParse({
+      idCliente: nuevoUuid(),
+      idClienteOriginal: idCliente,
+      motivo: motivo.trim(),
+      capturadoEn: new Date().toISOString(),
+      correcciones: resultado.correcciones,
+    });
+    if (!enmienda.success) {
+      setProblema(enmienda.error.issues[0]?.message ?? 'La corrección no es válida.');
+      return;
+    }
+
+    setGuardando(true);
+    try {
+      await guardarEnmiendaLocal(enmienda.data);
+      setGuardado(resultado.cambios);
+      window.scrollTo({ top: 0 });
+      void sincronizar(obtenerTokenAcceso);
+    } catch {
+      setProblema('No se pudo guardar en el dispositivo. Revise que tenga espacio libre.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  if (guardado) {
+    return (
+      <main id="contenido" className="contenido">
+        <Confirmacion cambios={guardado} colmena={colmena} />
+      </main>
+    );
+  }
+
+  return (
+    <>
+      <main id="contenido" className="contenido">
+        <div className="rotulo-colmena">
+          <div>
+            <p className="texto-suave">{colmena.apiarioNombre}</p>
+            <p className="rotulo-colmena__codigo">{colmena.codigo}</p>
+          </div>
+          <span className="insignia insignia--oro">{ETIQUETAS.tipoRegistro[vigentes.tipo]}</span>
+        </div>
+
+        <Aviso tipo="info" titulo="El registro original no se borra">
+          <p>
+            {ETIQUETAS.tipoRegistro[vigentes.tipo]} del {formatearFechaHora(fechaEvento)}:{' '}
+            {detallesDeValores(vigentes).join(' · ')}. Toque solo lo que hay que cambiar; la
+            corrección queda junto al original con su motivo.
+          </p>
+        </Aviso>
+
+        <CamposCorreccion
+          vigentes={vigentes}
+          editados={editados}
+          cambiar={cambiar}
+          notas={notas}
+          setNotas={setNotas}
+        />
+
+        <OpcionSugerida
+          id="motivoCorreccion"
+          etiqueta="¿Por qué corrige?"
+          ayuda="Obligatorio: queda junto a la corrección."
+          sugerencias={MOTIVOS_CORRECCION}
+          valor={motivo}
+          alCambiar={(v) => {
+            setMotivo(v);
+            setErrorMotivo(undefined);
+          }}
+          error={errorMotivo}
+          maximo={500}
+        />
+
+        {problema ? (
+          <Aviso tipo="error" rol="alert">
+            <p>{problema}</p>
+          </Aviso>
+        ) : null}
+      </main>
+      <div className="barra-accion">
+        <button
+          type="button"
+          className="boton boton--primario"
+          onClick={() => void guardar()}
+          disabled={guardando}
+        >
+          <IconoCheck />
+          {guardando ? 'Guardando…' : 'Guardar corrección'}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * RF-07 · Corregir un registro propio sin modificarlo: se guarda una enmienda
+ * con los datos que cambian y el motivo. Funciona sin señal para lo guardado
+ * en el dispositivo, como los demás registros de campo.
+ */
+function Correccion() {
+  const parametros = useSearchParams();
+  const idCliente = parametros.get('registro') ?? '';
+  const colmenaId = parametros.get('colmena') ?? '';
+  const enLinea = useEnLinea();
+  const { usuario } = useSesion();
+  const [remoto, setRemoto] = useState<RegistroVista | null | undefined>(undefined);
+  const [errorRemoto, setErrorRemoto] = useState<string | null>(null);
+
+  const local = useLiveQuery(async () => {
+    const [registro, enmiendas, colmena] = await Promise.all([
+      bdLocal.registros.get(idCliente),
+      bdLocal.enmiendas.filter((e) => e.datos.idClienteOriginal === idCliente).toArray(),
+      bdLocal.colmenas.get(colmenaId),
+    ]);
+    return { registro, enmiendas, colmena: colmena ?? null };
+  }, [idCliente, colmenaId]);
+
+  // Con señal se consulta el servidor: puede haber correcciones hechas desde
+  // otro dispositivo, y los valores vigentes deben incluirlas.
+  useEffect(() => {
+    if (!enLinea || !idCliente) {
+      setRemoto(null);
+      return;
+    }
+    let vigente = true;
+    apiJson<RegistroVista>(`/registros/por-cliente/${idCliente}`)
+      .then((r) => {
+        if (vigente) setRemoto(r);
+      })
+      .catch((e: unknown) => {
+        if (!vigente) return;
+        setRemoto(null);
+        if (!(e instanceof ErrorApi && e.estado === 404)) {
+          setErrorRemoto(e instanceof ErrorApi ? e.message : 'No se pudo consultar el servidor.');
+        }
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [enLinea, idCliente]);
+
+  if (!local || remoto === undefined) return <PantallaCarga />;
+
+  const elemento = combinar(
+    local.registro,
+    remoto ?? undefined,
+    local.enmiendas,
+    usuario?.id ?? null,
+  );
+  const volver = colmenaId ? `/colmena?id=${colmenaId}` : '/';
+
+  let contenido;
+  if (!local.colmena || !elemento) {
+    contenido = (
+      <Aviso tipo="error" titulo="No se encontró el registro">
+        <p>
+          {enLinea
+            ? 'El registro no está en este dispositivo ni en el servidor.'
+            : 'Este registro no está guardado en el dispositivo. Conéctese a internet para corregirlo.'}
+          {errorRemoto ? ` (${errorRemoto})` : ''}
+        </p>
+      </Aviso>
+    );
+  } else if (!elemento.propio) {
+    contenido = (
+      <Aviso tipo="advertencia" titulo="Solo quien hizo el registro puede corregirlo">
+        <p>
+          Este registro lo hizo {elemento.registradoPor ?? 'otra persona'}. Si hay un error,
+          avísele para que lo corrija.
+        </p>
+      </Aviso>
+    );
+  } else if (elemento.estado === 'REQUIERE_REVISION') {
+    contenido = (
+      <Aviso tipo="advertencia" titulo="Este registro no llegó al servidor">
+        <p>Resuelva primero su envío en «Estado de envío».</p>
+        <IndicadorEstado estado={elemento.estado} />
+      </Aviso>
+    );
+  } else {
+    return (
+      <>
+        <Encabezado titulo="Corregir registro" volverA={volver} />
+        {/* La clave es solo el registro: al guardar, la corrección nueva cambia
+            los valores vigentes y no debe desmontar la confirmación. */}
+        <FormularioCorreccion
+          key={idCliente}
+          idCliente={idCliente}
+          colmena={local.colmena}
+          vigentes={elemento.valores}
+          fechaEvento={elemento.fechaEvento}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Encabezado titulo="Corregir registro" volverA={volver} />
+      <main id="contenido" className="contenido">
+        {contenido}
+      </main>
+    </>
+  );
+}
+
+export default function PaginaCorreccion() {
+  return (
+    <Protegida rol="REGISTRADOR">
+      <Suspense fallback={<PantallaCarga />}>
+        <Correccion />
+      </Suspense>
+    </Protegida>
+  );
+}

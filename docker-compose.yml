@@ -45,6 +45,8 @@ services:
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL}
       LOG_LEVEL: ${LOG_LEVEL}
+      # La PWA reenvía /api/v1 desde otro contenedor de la red interna.
+      API_TRUST_PROXY: ${API_TRUST_PROXY:-loopback, uniquelocal}
     ports:
       - '3001:3001'
     user: '1001:1001'
@@ -63,6 +65,11 @@ services:
     build:
       context: .
       dockerfile: apps/pwa/Dockerfile
+      # Valores de compilación: la PWA los incrusta al construir la imagen.
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
+        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-ColmenApp Oro}
+        API_INTERNA_URL: http://api:3001
     container_name: colmenapp-pwa
     restart: unless-stopped
     profiles: ['prod']

@@ -18,9 +18,37 @@ const RUTAS_DE_CAMPO = [
   '/registro/diagnostico',
   '/registro/cosecha',
   '/registro/sanidad',
+  '/registro/correccion',
   '/sincronizacion',
   '/tareas',
+  '/cuenta',
 ];
+
+/**
+ * La API puede servirse desde el mismo origen que la PWA. Con
+ * NEXT_PUBLIC_API_URL relativa («/api/v1»), Next.js reenvía esas rutas a la
+ * API (API_INTERNA_URL) y el navegador solo habla con un origen: no hace falta
+ * CORS, la cookie de refresco `SameSite=strict` viaja sin excepciones y basta
+ * un certificado HTTPS para todo (requisito para probar en un celular: el GPS
+ * y el service worker exigen HTTPS fuera de localhost).
+ *
+ * El destino se resuelve al compilar: en Docker se pasa como argumento de
+ * construcción (ver apps/pwa/Dockerfile).
+ */
+const urlApi = process.env['NEXT_PUBLIC_API_URL'] || '/api/v1';
+// Git Bash (MSYS) convierte las variables que empiezan con «/» en rutas de
+// Windows al pasarlas a un programa nativo: «/api/v1» llega a Node como
+// «C:/Program Files/Git/api/v1». Se detiene la compilación en lugar de
+// producir una PWA que no encuentra la API.
+if (/^[A-Za-z]:[\\/]/.test(urlApi)) {
+  throw new Error(
+    `NEXT_PUBLIC_API_URL="${urlApi}" parece una ruta de Windows convertida por Git Bash. ` +
+      'Deje la variable sin definir (por omisión es /api/v1) o exporte ' +
+      'MSYS2_ENV_CONV_EXCL=NEXT_PUBLIC_API_URL antes de compilar.',
+  );
+}
+const apiMismoOrigen = urlApi.startsWith('/');
+const apiInterna = (process.env['API_INTERNA_URL'] ?? 'http://localhost:3001').replace(/\/$/, '');
 const revision = randomUUID();
 
 const conSerwist = withSerwistInit({
@@ -47,13 +75,19 @@ const config: NextConfig = {
   typescript: { ignoreBuildErrors: false },
   eslint: { ignoreDuringBuilds: false },
 
+  async rewrites() {
+    if (!apiMismoOrigen) return [];
+    const prefijo = urlApi.replace(/\/$/, '');
+    return [{ source: `${prefijo}/:ruta*`, destination: `${apiInterna}${prefijo}/:ruta*` }];
+  },
+
   // La PWA no carga recursos de terceros: todo se sirve desde el propio
   // origen y la API. Eso permite una política de contenido restrictiva.
   async headers() {
     // Solo el origen: en CSP una ruta sin «/» final coincide únicamente con
-    // esa URL exacta, y bloquearía /api/v1/auth/login y todas las demás.
-    const urlApi = process.env['NEXT_PUBLIC_API_URL'];
-    const api = urlApi ? new URL(urlApi).origin : '';
+    // esa URL exacta, y bloquearía /api/v1/auth/login y todas las demás. Con
+    // la API en el mismo origen basta 'self'.
+    const api = urlApi && !apiMismoOrigen ? new URL(urlApi).origin : '';
     // La recarga en caliente de Next.js usa eval; solo se permite en desarrollo.
     const scripts = esDesarrollo
       ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"

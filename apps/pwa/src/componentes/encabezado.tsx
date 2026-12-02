@@ -2,8 +2,8 @@
 
 import { useLiveQuery } from 'dexie-react-hooks';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { bdLocal } from '@/lib/bd-local';
+import { type ReactNode, useEffect, useState } from 'react';
+import { contarCola } from '@/lib/bd-local';
 import { useSesion } from '@/lib/sesion';
 import {
   IconoAtras,
@@ -72,13 +72,8 @@ function ConmutadorContraste() {
 /** Resumen de la cola local, visible en todas las pantallas de campo. */
 function IndicadorSincronizacion() {
   const enLinea = useEnLinea();
-  const conteo = useLiveQuery(async () => {
-    const [porEnviar, revision] = await Promise.all([
-      bdLocal.registros.where('estado').anyOf('PENDIENTE', 'ENVIANDO').count(),
-      bdLocal.registros.where('estado').equals('REQUIERE_REVISION').count(),
-    ]);
-    return { porEnviar, revision };
-  }, []);
+  // Registros y correcciones: ambos viajan en la misma cola.
+  const conteo = useLiveQuery(contarCola, []);
 
   if (!conteo) return null;
 
@@ -129,7 +124,16 @@ function IndicadorSincronizacion() {
   );
 }
 
-export function Encabezado({ titulo, volverA }: { titulo: string; volverA?: string }) {
+export function Encabezado({
+  titulo,
+  volverA,
+  acciones,
+}: {
+  titulo: string;
+  volverA?: string;
+  /** Controles adicionales a la derecha del título (la cuenta, en el panel). */
+  acciones?: ReactNode;
+}) {
   const { usuario } = useSesion();
 
   // Título de la pestaña por pantalla (WCAG 2.4.2).
@@ -151,6 +155,7 @@ export function Encabezado({ titulo, volverA }: { titulo: string; volverA?: stri
           <span>{titulo}</span>
         </h1>
         {usuario?.rol === 'REGISTRADOR' ? <IndicadorSincronizacion /> : null}
+        {acciones}
         <ConmutadorContraste />
       </div>
     </header>

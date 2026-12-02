@@ -3,7 +3,7 @@ SHELL := /bin/bash
 -include .env
 export
 
-.PHONY: help install dev db-up db-down migrate seed studio test lint typecheck build backup restore verify
+.PHONY: help install dev db-up db-down migrate seed studio test lint typecheck build backup restore verify https-local
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -42,6 +42,9 @@ verify: lint typecheck test ## Verificación completa previa a un pull request
 
 build: ## Compilación de producción
 	pnpm build
+
+https-local: ## HTTPS en la red local para probar en un celular (requiere la PWA compilada en :3000)
+	node ops/https-local/servidor-https.mjs
 
 backup: ## Respaldo lógico de la base de datos
 	bash ops/scripts/backup.sh

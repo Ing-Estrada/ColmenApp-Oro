@@ -16,20 +16,7 @@ import { DictadoNotas, GrupoOpciones, Pulsador, SeleccionMultiple } from '@/comp
 import { PantallaCarga } from '@/componentes/estado';
 import { FormularioRegistro, PaginaRegistro } from '@/componentes/marco-registro';
 import { type ColmenaLocal, bdLocal } from '@/lib/bd-local';
-
-/** Faltantes frecuentes: alimentan el cálculo de materiales (objetivo 1 del cliente). */
-const FALTANTES = [
-  'Cera estampada',
-  'Cuadros',
-  'Alza',
-  'Tapa',
-  'Piso',
-  'Excluidor de reina',
-  'Alimentador',
-  'Reina',
-  'Núcleo',
-  'Vitaminas',
-] as const;
+import { FALTANTES } from '@/lib/opciones';
 
 type CampoObligatorio = 'estadoCamaraCria' | 'postura' | 'reservasMiel' | 'temperamento';
 type Errores = { [C in CampoObligatorio]?: string | undefined };

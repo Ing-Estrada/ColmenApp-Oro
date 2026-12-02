@@ -204,3 +204,65 @@ export function consulta(parametros: Record<string, string | number | undefined 
   const texto = p.toString();
   return texto ? `?${texto}` : '';
 }
+
+/**
+ * Cambia la contraseña propia. El servidor cierra las demás sesiones y abre
+ * una nueva para este dispositivo: el token de acceso y la cookie de refresco
+ * se reemplazan aquí mismo, sin pedir ingresar de nuevo.
+ */
+export async function cambiarContrasenaApi(
+  contrasenaActual: string,
+  contrasenaNueva: string,
+): Promise<Sesion> {
+  if (!enLinea()) throw new ErrorApi(SIN_CONEXION, 0);
+
+  const enviar = async (token: string) => {
+    try {
+      return await fetch(`${URL_API}/auth/cambiar-contrasena`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ contrasenaActual, contrasenaNueva }),
+      });
+    } catch {
+      throw new ErrorApi(SIN_CONEXION, 0);
+    }
+  };
+
+  const token = await obtenerTokenAcceso();
+  if (!token) throw new ErrorApi('Su sesión terminó. Ingrese de nuevo.', 401);
+  let respuesta = await enviar(token);
+  if (respuesta.status === 401) {
+    const sesion = await refrescarSesion();
+    if (!sesion) throw new ErrorApi('Su sesión terminó. Ingrese de nuevo.', 401);
+    respuesta = await enviar(sesion.tokenAcceso);
+  }
+  if (!respuesta.ok) throw await errorDesde(respuesta);
+  return recordarSesion(esquemaSesion.parse(await respuesta.json()));
+}
+
+/** Descarga un archivo de la API con el nombre que propone el servidor. */
+export async function descargarArchivo(ruta: string, nombrePorDefecto: string): Promise<void> {
+  const respuesta = await apiFetch(ruta);
+  const nombre =
+    /filename="([^"]+)"/.exec(respuesta.headers.get('content-disposition') ?? '')?.[1] ??
+    nombrePorDefecto;
+  const url = URL.createObjectURL(await respuesta.blob());
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = nombre;
+  document.body.append(enlace);
+  enlace.click();
+  enlace.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Primer mensaje de error por campo, para mostrarlo junto a cada casilla. */
+export function erroresPorCampo(error: unknown): Record<string, string> {
+  if (!(error instanceof ErrorApi)) return {};
+  return Object.fromEntries(
+    Object.entries(error.errores)
+      .filter(([, mensajes]) => mensajes.length > 0)
+      .map(([campo, mensajes]) => [campo, mensajes[0] ?? '']),
+  );
+}

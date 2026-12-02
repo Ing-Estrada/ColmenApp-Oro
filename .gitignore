@@ -25,6 +25,9 @@ test-results/
 
 # Respaldos y volcados
 ops/backups/
+
+# Certificados y llave de la CA de desarrollo para probar en la red local
+ops/https-local/certificados/
 *.sql.gz
 *.dump
 

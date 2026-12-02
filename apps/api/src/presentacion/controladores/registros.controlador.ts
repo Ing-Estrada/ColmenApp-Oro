@@ -1,4 +1,12 @@
-import { Controller, Get, Query, Req, StreamableFile } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  Req,
+  StreamableFile,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import {
@@ -32,6 +40,15 @@ export class RegistrosControlador {
     @Query(new ZodValidacionPipe(esquemaFiltroRegistros)) filtro: FiltroRegistros,
   ): Promise<Pagina<RegistroVista>> {
     return this.registros.listar(filtro);
+  }
+
+  /** Un registro por el identificador que le asignó el dispositivo (para corregirlo, RF-07). */
+  @Get('por-cliente/:idCliente')
+  @RequierePermiso('registro:leer')
+  obtenerPorIdCliente(
+    @Param('idCliente', new ParseUUIDPipe()) idCliente: string,
+  ): Promise<RegistroVista> {
+    return this.registros.obtenerPorIdCliente(idCliente);
   }
 
   @Get('exportar')

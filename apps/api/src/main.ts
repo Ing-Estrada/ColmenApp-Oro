@@ -14,8 +14,16 @@ async function arrancar(): Promise<void> {
   app.useLogger(app.get(Logger));
 
   // Un lote de sincronización puede traer varias jornadas acumuladas sin
-  // señal, con notas dictadas: el límite de 100 kB de Express se queda corto.
-  app.useBodyParser('json', { limit: '2mb' });
+  // señal, con notas dictadas, y la carga inicial de colmenas trae el Excel
+  // en base64: el límite de 100 kB de Express se queda corto.
+  app.useBodyParser('json', { limit: '3mb' });
+
+  // Detrás del proxy de la PWA (o de uno inverso en el servidor), la IP del
+  // cliente llega en X-Forwarded-For. Solo se confía en ese encabezado cuando
+  // lo pone un proxy conocido (por omisión, un proceso de la propia máquina):
+  // de lo contrario cualquiera podría falsear su IP en la bitácora y esquivar
+  // el límite de intentos de ingreso.
+  app.set('trust proxy', config.proxyConfiable);
 
   // Encabezados de seguridad. La política de contenido se endurece en
   // producción; en desarrollo se relaja para no romper las herramientas.

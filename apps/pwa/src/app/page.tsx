@@ -7,7 +7,7 @@ import { Encabezado } from '@/componentes/encabezado';
 import { Aviso, PantallaCarga } from '@/componentes/estado';
 import { IconoFlecha, IconoPortapapeles, IconoSalir, IconoSincronizar } from '@/componentes/iconos';
 import { Protegida } from '@/componentes/protegida';
-import { bdLocal } from '@/lib/bd-local';
+import { bdLocal, contarCola } from '@/lib/bd-local';
 import { DIAS_CADUCIDAD_CATALOGO } from '@/lib/catalogo';
 import { formatearFechaHora } from '@/lib/formato';
 import { useSesion } from '@/lib/sesion';
@@ -17,14 +17,20 @@ function Inicio() {
   const [confirmarSalida, setConfirmarSalida] = useState(false);
 
   const datos = useLiveQuery(async () => {
-    const [apiarios, colmenas, tareas, ultima, porEnviar] = await Promise.all([
+    const [apiarios, colmenas, tareas, ultima, cola] = await Promise.all([
       bdLocal.apiarios.orderBy('nombre').toArray(),
       bdLocal.colmenas.toArray(),
       bdLocal.tareas.toArray(),
       bdLocal.metadatos.get('ultimaDescargaCatalogo'),
-      bdLocal.registros.where('estado').anyOf('PENDIENTE', 'ENVIANDO', 'REQUIERE_REVISION').count(),
+      contarCola(),
     ]);
-    return { apiarios, colmenas, tareas, ultima: ultima?.valor ?? null, porEnviar };
+    return {
+      apiarios,
+      colmenas,
+      tareas,
+      ultima: ultima?.valor ?? null,
+      porEnviar: cola.porEnviar + cola.revision,
+    };
   }, []);
 
   if (!datos) return <PantallaCarga />;
@@ -126,10 +132,15 @@ function Inicio() {
               </div>
             </Aviso>
           ) : (
-            <button type="button" className="boton" onClick={() => setConfirmarSalida(true)}>
-              <IconoSalir />
-              Cerrar sesión
-            </button>
+            <div className="botonera">
+              <Link href="/cuenta" className="boton">
+                Mi cuenta y contraseña
+              </Link>
+              <button type="button" className="boton" onClick={() => setConfirmarSalida(true)}>
+                <IconoSalir />
+                Cerrar sesión
+              </button>
+            </div>
           )}
         </section>
       </main>

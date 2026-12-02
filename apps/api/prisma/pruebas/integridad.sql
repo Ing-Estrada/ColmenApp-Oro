@@ -12,16 +12,20 @@
 BEGIN;
 
 -- ── Datos mínimos de prueba ──────────────────────────────────────────────────
+-- Nombres propios del script: no deben chocar con los datos reales ni con la
+-- carga inicial (que crea «Apiario El Jardín»), para que el script pueda
+-- correr sobre cualquier base sin fallar por unicidad.
+
 
 INSERT INTO usuario (id, usuario, nombre_completo, rol, contrasena_hash, creado_en, actualizado_en)
-VALUES ('11111111-1111-4111-8111-111111111111', 'registrador.prueba',
+VALUES ('11111111-1111-4111-8111-111111111111', 'verificacion.integridad',
         'Registrador de Prueba', 'REGISTRADOR', 'hash-de-prueba', now(), now());
 
 INSERT INTO apiario (id, nombre, vereda, creado_en, actualizado_en)
-VALUES ('22222222-2222-4222-8222-222222222222', 'Apiario El Jardín', 'Betania', now(), now());
+VALUES ('22222222-2222-4222-8222-222222222222', 'Apiario de verificación de integridad', 'Betania', now(), now());
 
 INSERT INTO colmena (id, codigo, apiario_id, creado_en, actualizado_en)
-VALUES ('33333333-3333-4333-8333-333333333333', 'BO-001',
+VALUES ('33333333-3333-4333-8333-333333333333', 'VERIF-INTEGRIDAD-001',
         '22222222-2222-4222-8222-222222222222', now(), now());
 
 INSERT INTO registro_campo (

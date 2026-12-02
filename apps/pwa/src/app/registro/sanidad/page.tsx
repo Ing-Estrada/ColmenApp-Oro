@@ -12,25 +12,7 @@ import {
 import { PantallaCarga } from '@/componentes/estado';
 import { FormularioRegistro, PaginaRegistro } from '@/componentes/marco-registro';
 import type { ColmenaLocal } from '@/lib/bd-local';
-
-/** Productos y motivos frecuentes, para tocar en lugar de escribir. */
-const PRODUCTOS = [
-  'Ácido oxálico',
-  'Ácido fórmico',
-  'Timol',
-  'Jarabe de azúcar',
-  'Torta proteica',
-  'Vitaminas',
-] as const;
-
-const MOTIVOS = [
-  'Varroa',
-  'Nosemosis',
-  'Loque',
-  'Polilla de la cera',
-  'Alimentación de sostenimiento',
-  'Alimentación de estímulo',
-] as const;
+import { MOTIVOS_SANIDAD as MOTIVOS, PRODUCTOS_SANIDAD as PRODUCTOS } from '@/lib/opciones';
 
 type Campo = 'productoAplicado' | 'motivo' | 'dosis' | 'unidadDosis';
 type Errores = { [C in Campo]?: string | undefined };

@@ -16,6 +16,7 @@
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
     "audit:deps": "pnpm audit --audit-level=moderate",
+    "https:local": "node ops/https-local/servidor-https.mjs",
     "prepare": "husky"
   },
   "devDependencies": {

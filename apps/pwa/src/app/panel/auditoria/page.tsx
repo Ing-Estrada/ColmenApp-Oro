@@ -1,6 +1,6 @@
 'use client';
 
-import type { AsientoAuditoriaVista, Pagina } from '@colmenapp/shared';
+import { type AsientoAuditoriaVista, ETIQUETAS, ETIQUETAS_CAMPO, type Pagina } from '@colmenapp/shared';
 import { useEffect, useState } from 'react';
 import { Aviso, PantallaCarga } from '@/componentes/estado';
 import { ErrorApi, apiJson, consulta } from '@/lib/api';
@@ -23,11 +23,53 @@ const ENTIDADES: Record<string, string> = {
   lote_sincronizacion: 'Envío desde dispositivo',
   registro_campo: 'Registros de campo',
   tarea_programada: 'Actividad',
+  apiario: 'Apiario',
+  colmena: 'Colmena',
+};
+
+/** Campos de apiarios, colmenas y usuarios, para «Cambió: …». */
+const CAMPOS_ADMINISTRACION: Record<string, string> = {
+  nombre: 'Nombre',
+  vereda: 'Vereda',
+  municipio: 'Municipio',
+  departamento: 'Departamento',
+  latitud: 'Latitud',
+  longitud: 'Longitud',
+  altitudMetros: 'Altitud',
+  activo: 'Activo',
+  codigo: 'Código',
+  apiarioId: 'Apiario (traslado)',
+  estado: 'Estado',
+  instaladaEn: 'Fecha de instalación',
+  origen: 'Origen',
+  nombreCompleto: 'Nombre completo',
+  telefono: 'Teléfono',
+  rol: 'Rol',
+};
+
+const MOTIVOS: Record<string, string> = {
+  reutilizacion_token_refresco: 'Sesiones cerradas por uso sospechoso del token',
+  restablecimiento_por_administrador: 'Restablecida por el administrador',
+  cambio_por_el_propio_usuario: 'Cambiada por el propio usuario',
+  cambio_contrasena_con_actual_incorrecta: 'Intento de cambio con la contraseña actual incorrecta',
+  cierre_remoto_por_administrador: 'Cierre remoto por el administrador',
 };
 
 function cantidad(valor: unknown, singular: string, plural: string): string {
   const n = typeof valor === 'number' ? valor : 0;
   return `${String(n)} ${n === 1 ? singular : plural}`;
+}
+
+/** Estado de colmena o de actividad, y rol, en español. */
+function etiqueta(valor: unknown): string {
+  const clave = String(valor);
+  const catalogos: Record<string, string>[] = [
+    ETIQUETAS.estadoColmena,
+    ETIQUETAS.estadoTarea,
+    ETIQUETAS.rol,
+  ];
+  for (const c of catalogos) if (c[clave]) return c[clave];
+  return clave;
 }
 
 function describirDetalle(a: AsientoAuditoriaVista): string {
@@ -43,10 +85,25 @@ function describirDetalle(a: AsientoAuditoriaVista): string {
     ].join(', ');
   }
   if (a.accion === 'EXPORTACION') return cantidad(d['filas'], 'fila exportada', 'filas exportadas');
-  if (d['estadoNuevo']) return `Estado: ${String(d['estadoAnterior'])} → ${String(d['estadoNuevo'])}`;
-  if (d['motivo'] === 'reutilizacion_token_refresco') {
-    return 'Sesiones cerradas por uso sospechoso del token';
+  if (d['estadoNuevo']) return `Estado: ${etiqueta(d['estadoAnterior'])} → ${etiqueta(d['estadoNuevo'])}`;
+  if (d['rolNuevo']) return `Rol: ${etiqueta(d['rolAnterior'])} → ${etiqueta(d['rolNuevo'])}`;
+  if (typeof d['motivo'] === 'string') {
+    const motivo = MOTIVOS[d['motivo']] ?? d['motivo'];
+    return typeof d['usuario'] === 'string' ? `${motivo} (${d['usuario']})` : motivo;
   }
+  if (d['origen'] === 'importacion') {
+    const quien = typeof d['codigo'] === 'string' ? `Colmena ${d['codigo']}` : `Apiario ${String(d['nombre'])}`;
+    const fila = typeof d['fila'] === 'number' ? `, fila ${String(d['fila'])}` : '';
+    return `${quien} importada de «${String(d['archivo'])}» (hoja ${String(d['hoja'])}${fila})`;
+  }
+  if (typeof d['codigo'] === 'string') return `Colmena ${d['codigo']}`;
+  if (typeof d['nombre'] === 'string') return `Apiario ${d['nombre']}`;
+  if (typeof d['activo'] === 'boolean') return d['activo'] ? 'Activado' : 'Desactivado';
+  if (Array.isArray(d['campos'])) {
+    const campos = (d['campos'] as unknown[]).map((c) => ETIQUETAS_CAMPO[String(c)] ?? CAMPOS_ADMINISTRACION[String(c)] ?? String(c));
+    return a.accion === 'ENMIENDA' ? `Corrigió: ${campos.join(', ')}` : `Cambió: ${campos.join(', ')}`;
+  }
+  if (typeof d['usuario'] === 'string') return `Usuario ${d['usuario']}`;
   return '';
 }
 

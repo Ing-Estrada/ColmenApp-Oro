@@ -25,6 +25,7 @@ export const INCLUIR_REGISTRO = {
     orderBy: { creadoEn: 'asc' },
     select: {
       id: true,
+      idCliente: true,
       motivo: true,
       correcciones: true,
       creadoEn: true,
@@ -242,6 +243,7 @@ export class RegistrosConsulta {
       enmiendas: r.enmiendas.length,
       correcciones: r.enmiendas.map((e, i) => ({
         id: e.id,
+        idCliente: e.idCliente,
         motivo: e.motivo,
         autor: e.autor.nombreCompleto,
         creadoEn: e.creadoEn.toISOString(),

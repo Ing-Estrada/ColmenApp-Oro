@@ -13,9 +13,11 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import {
+  type CambiarContrasena,
   type Credenciales,
   type Sesion,
   type UsuarioSesion,
+  esquemaCambiarContrasena,
   esquemaCredenciales,
 } from '@colmenapp/shared';
 import {
@@ -99,6 +101,30 @@ export class AutenticacionControlador {
       contextoDe(peticion),
     );
     respuesta.clearCookie(COOKIE_REFRESCO, this.opcionesCookie());
+  }
+
+  /** Cambio de la propia contraseña; devuelve una sesión nueva para este dispositivo. */
+  @Post('cambiar-contrasena')
+  @ApiBearerAuth()
+  @HttpCode(200)
+  @Throttle({
+    default: {
+      limit: limiteAutenticacion.autenticacion,
+      ttl: limiteAutenticacion.ventanaSegundos * 1000,
+    },
+  })
+  async cambiarContrasena(
+    @Body(new ZodValidacionPipe(esquemaCambiarContrasena)) datos: CambiarContrasena,
+    @UsuarioActual() usuario: UsuarioSesion,
+    @Req() peticion: Request,
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<Sesion> {
+    const resultado = await this.autenticacion.cambiarContrasena(
+      usuario.id,
+      datos,
+      contextoDe(peticion),
+    );
+    return this.entregar(resultado, respuesta);
   }
 
   @Get('yo')

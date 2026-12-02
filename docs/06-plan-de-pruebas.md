@@ -23,9 +23,12 @@ Las pruebas de integridad de base de datos ocupan un lugar poco habitual pero de
 | RF-03 sanidad | `registros.prueba.ts` · RF-03 | Implementada |
 | RF-04 búsqueda y filtros | `registros.controlador.prueba.ts` | Pendiente |
 | RF-05 informes | `reportes.servicio.prueba.ts` | Pendiente |
-| RF-07 enmienda | `integridad.sql` · prueba 10 | Implementada |
+| RF-07 enmienda | `integridad.sql` · prueba 10; `enmiendas.prueba.ts` (14 pruebas: contrato, validación contra el tipo del original, aplicación en orden) | Implementada |
 | RF-08 exportación XLSX | `xlsx.servicio.prueba.ts` (10 pruebas) | Implementada |
 | RF-11 coordenadas | `registros.prueba.ts` · Geolocalización | Implementada |
+| RF-12 colmenas más productoras | `productividad.consulta.prueba.ts` (2 pruebas, con correcciones aplicadas) | Implementada |
+| RF-14 apiarios, colmenas y carga desde Excel | `hoja-colmenas.prueba.ts` (8 pruebas); `importacion-colmenas.servicio.prueba.ts` (3 pruebas) | Implementada |
+| RF-15 usuarios y contraseñas | `usuarios.servicio.prueba.ts` (2 pruebas) | Implementada |
 | RNF-02 offline | `sincronizacion.e2e.ts` | Pendiente |
 | RNF-04 autorización | `registros.prueba.ts` · RNF-04 | Implementada |
 | RNF-08 auditoría | `integridad.sql` · prueba 13 | Implementada |

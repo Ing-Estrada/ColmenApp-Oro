@@ -1,6 +1,6 @@
 'use client';
 
-import { ETIQUETAS } from '@colmenapp/shared';
+import { ETIQUETAS, ETIQUETAS_CAMPO } from '@colmenapp/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Encabezado, useEnLinea } from '@/componentes/encabezado';
@@ -8,7 +8,7 @@ import { Aviso, IndicadorEstado, PantallaCarga } from '@/componentes/estado';
 import { IconoSincronizar } from '@/componentes/iconos';
 import { Protegida } from '@/componentes/protegida';
 import { obtenerTokenAcceso } from '@/lib/api';
-import { type RegistroLocal, bdLocal } from '@/lib/bd-local';
+import { type EnmiendaLocal, type RegistroLocal, bdLocal } from '@/lib/bd-local';
 import { descargarCatalogo } from '@/lib/catalogo';
 import { sincronizar } from '@/lib/cola-sincronizacion';
 import { detallesDeRegistro, formatearFechaHora } from '@/lib/formato';
@@ -24,6 +24,29 @@ function Elemento({ registro, accion }: { registro: RegistroLocal; accion?: Reac
       <IndicadorEstado estado={registro.estado} />
       {registro.mensajeError && registro.estado === 'REQUIERE_REVISION' ? (
         <p className="campo__error">{registro.mensajeError}</p>
+      ) : null}
+      {accion}
+    </li>
+  );
+}
+
+/** Una corrección en la cola (RF-07). */
+function ElementoCorreccion({ enmienda, accion }: { enmienda: EnmiendaLocal; accion?: ReactNode }) {
+  const campos = Object.keys(enmienda.datos.correcciones)
+    .map((c) => ETIQUETAS_CAMPO[c] ?? c)
+    .join(', ');
+  return (
+    <li className="tarjeta pila" style={{ gap: 6 }}>
+      <div className="fila" style={{ justifyContent: 'space-between' }}>
+        <strong>Corrección</strong>
+        <span className="texto-suave">{formatearFechaHora(enmienda.datos.capturadoEn)}</span>
+      </div>
+      <p className="texto-suave">
+        {campos} · Motivo: {enmienda.datos.motivo}
+      </p>
+      <IndicadorEstado estado={enmienda.estado} />
+      {enmienda.mensajeError && enmienda.estado === 'REQUIERE_REVISION' ? (
+        <p className="campo__error">{enmienda.mensajeError}</p>
       ) : null}
       {accion}
     </li>
@@ -48,11 +71,12 @@ function Sincronizacion() {
   }, []);
 
   const datos = useLiveQuery(async () => {
-    const [registros, ultima] = await Promise.all([
+    const [registros, enmiendas, ultima] = await Promise.all([
       bdLocal.registros.orderBy('creadoEn').reverse().toArray(),
+      bdLocal.enmiendas.orderBy('creadoEn').reverse().toArray(),
       bdLocal.metadatos.get('ultimaDescargaCatalogo'),
     ]);
-    return { registros, ultima: ultima?.valor ?? null };
+    return { registros, enmiendas, ultima: ultima?.valor ?? null };
   }, []);
 
   if (!datos) return <PantallaCarga />;
@@ -60,6 +84,10 @@ function Sincronizacion() {
   const porEnviar = datos.registros.filter((r) => r.estado === 'PENDIENTE' || r.estado === 'ENVIANDO');
   const revision = datos.registros.filter((r) => r.estado === 'REQUIERE_REVISION');
   const sincronizados = datos.registros.filter((r) => r.estado === 'SINCRONIZADO');
+  const correccionesPorEnviar = datos.enmiendas.filter(
+    (e) => e.estado === 'PENDIENTE' || e.estado === 'ENVIANDO',
+  );
+  const correccionesRevision = datos.enmiendas.filter((e) => e.estado === 'REQUIERE_REVISION');
 
   const enviarAhora = async () => {
     setOcupado(true);
@@ -70,6 +98,12 @@ function Sincronizacion() {
       .equals('PENDIENTE')
       .modify((r) => {
         r.reintentarEn = Date.now();
+      });
+    await bdLocal.enmiendas
+      .where('estado')
+      .equals('PENDIENTE')
+      .modify((e) => {
+        e.reintentarEn = Date.now();
       });
 
     let enviados = 0;
@@ -125,17 +159,24 @@ function Sincronizacion() {
       reintentarEn: Date.now(),
     });
 
+  const reintentarCorreccion = (idCliente: string) =>
+    bdLocal.enmiendas.update(idCliente, {
+      estado: 'PENDIENTE',
+      intentos: 0,
+      reintentarEn: Date.now(),
+    });
+
   return (
     <>
       <Encabezado titulo="Estado de envío" volverA="/" />
       <main id="contenido" className="contenido">
         <div className="resumen-cifras">
           <div className="cifra">
-            <div className="cifra__valor">{porEnviar.length}</div>
+            <div className="cifra__valor">{porEnviar.length + correccionesPorEnviar.length}</div>
             <IndicadorEstado estado="PENDIENTE" />
           </div>
           <div className="cifra">
-            <div className="cifra__valor">{revision.length}</div>
+            <div className="cifra__valor">{revision.length + correccionesRevision.length}</div>
             <IndicadorEstado estado="REQUIERE_REVISION" />
           </div>
           <div className="cifra">
@@ -187,7 +228,7 @@ function Sincronizacion() {
           </div>
         ) : null}
 
-        {revision.length > 0 ? (
+        {revision.length + correccionesRevision.length > 0 ? (
           <section className="pila" aria-labelledby="titulo-revision">
             <h2 id="titulo-revision">Requieren revisión</h2>
             <p className="texto-suave">
@@ -206,18 +247,36 @@ function Sincronizacion() {
                   }
                 />
               ))}
+              {correccionesRevision.map((e) => (
+                <ElementoCorreccion
+                  key={e.idCliente}
+                  enmienda={e}
+                  accion={
+                    <button
+                      type="button"
+                      className="boton"
+                      onClick={() => void reintentarCorreccion(e.idCliente)}
+                    >
+                      Reintentar envío
+                    </button>
+                  }
+                />
+              ))}
             </ul>
           </section>
         ) : null}
 
         <section className="pila" aria-labelledby="titulo-pendientes">
           <h2 id="titulo-pendientes">Por enviar</h2>
-          {porEnviar.length === 0 ? (
+          {porEnviar.length + correccionesPorEnviar.length === 0 ? (
             <p className="texto-suave">No hay registros pendientes.</p>
           ) : (
             <ul className="lista-sin-estilo">
               {porEnviar.map((r) => (
                 <Elemento key={r.idCliente} registro={r} />
+              ))}
+              {correccionesPorEnviar.map((e) => (
+                <ElementoCorreccion key={e.idCliente} enmienda={e} />
               ))}
             </ul>
           )}

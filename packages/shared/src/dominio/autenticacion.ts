@@ -59,6 +59,8 @@ export const esquemaCambiarContrasena = z
     message: 'La contraseña nueva debe ser distinta de la actual',
   });
 
+export type CambiarContrasena = z.infer<typeof esquemaCambiarContrasena>;
+
 /**
  * Contenido del token de acceso. Se mantiene mínimo a propósito: el token viaja
  * en cada petición y no debe transportar datos que puedan quedar obsoletos ni

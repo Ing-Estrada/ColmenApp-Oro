@@ -7,9 +7,13 @@ import { LoggerModule } from 'nestjs-pino';
 import { AuditoriaConsulta } from './aplicacion/auditoria/auditoria.consulta';
 import { AutenticacionServicio } from './aplicacion/autenticacion/autenticacion.servicio';
 import { CatalogoConsulta } from './aplicacion/catalogo/catalogo.consulta';
+import { EstructuraServicio } from './aplicacion/estructura/estructura.servicio';
+import { ImportacionColmenasServicio } from './aplicacion/estructura/importacion-colmenas.servicio';
 import { RegistrosConsulta } from './aplicacion/registros/registros.consulta';
+import { ProductividadConsulta } from './aplicacion/reportes/productividad.consulta';
 import { SincronizarLoteCasoUso } from './aplicacion/sincronizacion/sincronizar-lote.caso-uso';
 import { TareasServicio } from './aplicacion/tareas/tareas.servicio';
+import { UsuariosServicio } from './aplicacion/usuarios/usuarios.servicio';
 import { CONFIGURACION, cargarConfiguracion } from './configuracion/configuracion';
 import { AuditoriaServicio } from './infraestructura/auditoria/auditoria.servicio';
 import { TokensServicio } from './infraestructura/autenticacion/tokens.servicio';
@@ -21,8 +25,14 @@ import {
 } from './presentacion/controladores/administracion.controlador';
 import { AutenticacionControlador } from './presentacion/controladores/autenticacion.controlador';
 import { CampoControlador } from './presentacion/controladores/campo.controlador';
+import {
+  ApiariosControlador,
+  ColmenasControlador,
+} from './presentacion/controladores/estructura.controlador';
 import { RegistrosControlador } from './presentacion/controladores/registros.controlador';
+import { ReportesControlador } from './presentacion/controladores/reportes.controlador';
 import { SaludControlador } from './presentacion/controladores/salud.controlador';
+import { UsuariosControlador } from './presentacion/controladores/usuarios.controlador';
 import { AutenticacionGuarda } from './presentacion/guardas/autenticacion.guarda';
 import { PermisosGuarda } from './presentacion/guardas/permisos.guarda';
 
@@ -69,6 +79,10 @@ const config = cargarConfiguracion();
     RegistrosControlador,
     TareasControlador,
     AuditoriaControlador,
+    ApiariosControlador,
+    ColmenasControlador,
+    UsuariosControlador,
+    ReportesControlador,
     SaludControlador,
   ],
   providers: [
@@ -83,6 +97,10 @@ const config = cargarConfiguracion();
     RegistrosConsulta,
     TareasServicio,
     AuditoriaConsulta,
+    EstructuraServicio,
+    ImportacionColmenasServicio,
+    UsuariosServicio,
+    ProductividadConsulta,
     // El orden importa: límite de peticiones, luego identidad, luego permiso.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AutenticacionGuarda },

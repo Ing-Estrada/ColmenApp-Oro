@@ -1,4 +1,27 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { parseEnv } from 'node:util';
 import { z } from 'zod';
+
+let archivoEnvCargado = false;
+
+/**
+ * En desarrollo, el `.env` vive en la raíz del monorepo y `pnpm dev` arranca
+ * la API desde `apps/api`: sin esto, la API no encontraba su configuración a
+ * menos que alguien exportara las variables a mano. Se busca en la carpeta
+ * actual y en la raíz, y nunca se pisa una variable ya definida: en Docker y
+ * en producción manda el entorno del proceso.
+ */
+function cargarArchivoEnv(): void {
+  if (archivoEnvCargado) return;
+  archivoEnvCargado = true;
+  const candidatos = [path.resolve('.env'), path.resolve(__dirname, '../../../../.env')];
+  const ruta = candidatos.find((c) => existsSync(c));
+  if (!ruta) return;
+  for (const [clave, valor] of Object.entries(parseEnv(readFileSync(ruta, 'utf8')))) {
+    if (process.env[clave] === undefined) process.env[clave] = valor;
+  }
+}
 
 /**
  * Configuración validada al arrancar.
@@ -22,6 +45,9 @@ const esquemaEntorno = z.object({
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
   THROTTLE_AUTH_LIMIT: z.coerce.number().int().positive().default(5),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  // Proxies cuya cabecera X-Forwarded-For se acepta (sintaxis de Express:
+  // «loopback», una IP o una subred). Ver main.ts.
+  API_TRUST_PROXY: z.string().default('loopback'),
 });
 
 /** Token de inyección de la configuración validada. */
@@ -57,9 +83,11 @@ export interface Configuracion {
     readonly autenticacion: number;
   };
   readonly nivelRegistro: string;
+  readonly proxyConfiable: string;
 }
 
 export function cargarConfiguracion(): Configuracion {
+  cargarArchivoEnv();
   const resultado = esquemaEntorno.safeParse(process.env);
 
   if (!resultado.success) {
@@ -113,5 +141,6 @@ export function cargarConfiguracion(): Configuracion {
       autenticacion: env.THROTTLE_AUTH_LIMIT,
     },
     nivelRegistro: env.LOG_LEVEL,
+    proxyConfiable: env.API_TRUST_PROXY,
   };
 }

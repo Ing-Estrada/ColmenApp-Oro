@@ -108,11 +108,26 @@ async function obtenerPendientes(): Promise<{
     .filter((r) => r.reintentarEn === null || r.reintentarEn <= ahora)
     .slice(0, TAMANO_LOTE);
 
+  // Una corrección viaja después de su registro original. Si el original
+  // sigue en la cola (por ejemplo, esperando su reintento) y no va en este
+  // lote, la corrección espera: enviada antes, el servidor no encontraría el
+  // registro y la rechazaría.
+  const enLote = new Set(registros.map((r) => r.idCliente));
+  const originalesEnCola = new Set(
+    (await bdLocal.registros.where('estado').anyOf('PENDIENTE', 'ENVIANDO').toArray()).map(
+      (r) => r.idCliente,
+    ),
+  );
   const cupoRestante = TAMANO_LOTE - registros.length;
   const enmiendas =
     cupoRestante > 0
       ? (await bdLocal.enmiendas.where('estado').equals('PENDIENTE').sortBy('creadoEn'))
           .filter((e) => e.reintentarEn === null || e.reintentarEn <= ahora)
+          .filter(
+            (e) =>
+              !originalesEnCola.has(e.datos.idClienteOriginal) ||
+              enLote.has(e.datos.idClienteOriginal),
+          )
           .slice(0, cupoRestante)
       : [];
 
@@ -175,6 +190,7 @@ async function aplicarRespuesta(
           estado: 'SINCRONIZADO',
           mensajeError: null,
           reintentarEn: null,
+          sincronizadoEn: ahora,
         });
         continue;
       }

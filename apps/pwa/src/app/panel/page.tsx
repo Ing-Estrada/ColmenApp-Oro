@@ -7,6 +7,7 @@ import {
   type RegistroVista,
   TIPOS_REGISTRO,
   type TipoRegistro,
+  describirCambio,
 } from '@colmenapp/shared';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Aviso, PantallaCarga } from '@/componentes/estado';
@@ -279,7 +280,29 @@ export default function PaginaRegistros() {
                       <td>{r.registradoPor}</td>
                       <td>
                         <div className="pila" style={{ gap: 4 }}>
-                          {r.enmiendas > 0 ? <span className="insignia">Con corrección</span> : null}
+                          {r.correcciones.length > 0 ? (
+                            // El valor mostrado ya es el corregido; aquí se ve qué cambió,
+                            // quién, cuándo y por qué (RF-07).
+                            <details className="correcciones">
+                              <summary className="insignia">
+                                Corregido{r.correcciones.length > 1 ? ` (${String(r.correcciones.length)})` : ''}
+                              </summary>
+                              <ul className="lista-sin-estilo">
+                                {r.correcciones.map((c) => (
+                                  <li key={c.id} className="correcciones__elemento">
+                                    {c.cambios.map((cambio) => (
+                                      <span key={cambio.campo} className="correcciones__cambio">
+                                        {describirCambio(cambio)}
+                                      </span>
+                                    ))}
+                                    <span className="texto-suave">
+                                      {c.motivo} — {c.autor}, {formatearFechaHora(c.creadoEn)}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          ) : null}
                           {r.ubicacionVerosimil === false ? (
                             <span className="insignia" style={{ color: 'var(--advertencia)' }}>
                               Ubicación dudosa

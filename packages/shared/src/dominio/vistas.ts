@@ -74,6 +74,8 @@ export interface CatalogoCampo {
 /** Una enmienda aplicada a un registro (RF-07), para la línea de tiempo y el panel. */
 export interface CorreccionVista {
   readonly id: string;
+  /** Identificador que le dio el dispositivo; la PWA lo usa para no mostrarla dos veces. */
+  readonly idCliente: string;
   readonly motivo: string;
   readonly autor: string;
   readonly creadoEn: string;
