@@ -62,8 +62,55 @@ versionamiento conforme a [SemVer](https://semver.org/lang/es/).
   CORS, y un solo certificado HTTPS. Es el valor por omisión.
 - Pruebas: 14 de enmiendas en `packages/shared`; 15 en la API para la carga
   desde Excel, la clasificación de productividad y la contraseña temporal.
+- Rediseño de la interfaz de campo según la especificación de interfaz
+  (docs/11 a 14):
+  - Migas permanentes, colapsadas en el teléfono, y franja fija con la
+    identidad de la colmena.
+  - Inspección en seis pasos con «Paso N de 6», guardado en el teléfono en
+    cada paso y reanudación explícita desde Apiarios.
+  - Navegación inferior fija e indicador global de envío, tocable, con
+    «Enviar ahora».
+  - Hojas inferiores con asa. Descartar un borrador pide confirmación y
+    ofrece «Deshacer» durante 5 s.
+  - Búsqueda de colmena con teclado numérico grande, opciones con texto e
+    ícono y vibración desactivable.
+  - Esqueletos de carga, y estados vacíos y de error que proponen una acción.
+  - Tres temas (claro de campo, alto contraste y oscuro) en Cuenta › Ajustes.
+  - Transiciones direccionales y elemento compartido entre la tarjeta y la
+    colmena. El movimiento se reduce solo en equipos modestos.
+- Tokens de diseño en `apps/pwa/src/app/globals.css`: color, tipografía en
+  `rem`, espaciado, objetivos táctiles, radios, elevación, íconos, duraciones
+  y curvas. Todo texto alcanza 7:1 en los tres temas, y una prueba lo
+  verifica junto con la ausencia de valores literales.
+- Pruebas de interfaz: 56 unitarias (Vitest y Testing Library) y 11 de punta
+  a punta (Playwright) con el trabajo de campo completo en modo avión,
+  incluidos retroceso, reanudación, recuperación de errores y sincronización.
+- Documentación: auditoría UX, mapa de navegación, patrones de interfaz y
+  verificación con resultados medidos. Se actualizan la guía de estilo, el
+  plan de pruebas y las referencias.
+
+### Cambiado
+- El tema se elige en Cuenta › Ajustes. Antes había un conmutador de alto
+  contraste en el encabezado.
+- Se retiran de la PWA dependencias que nada usaba: `@tanstack/react-query`,
+  `react-hook-form`, `@hookform/resolvers`, `tailwindcss` y `autoprefixer`.
+  Se agregan, solo para pruebas, `happy-dom`, `@testing-library/react` y
+  `@testing-library/dom`.
 
 ### Corregido
+- Sin red, cada cambio de pantalla recargaba la página entera: el service
+  worker no tenía el contenido de navegación que pide Next.js. Ahora lo
+  precarga para cada pantalla de campo (UX-22).
+- En el teléfono, la barra inferior bajaba y volvía a subir durante cada
+  transición, y un toque rápido en «Inspeccionar» caía en la navegación
+  (UX-23).
+- Un guardado diferido revivía el borrador después de descartarlo o de
+  guardar el registro, y Apiarios ofrecía «Continuar» una inspección ya
+  guardada (UX-24).
+- Recargar la página con un refresco de sesión en vuelo cerraba la sesión
+  (UX-25).
+- El indicador de envío no incluía su texto visible en el nombre accesible, y
+  con un solo registro decía «1 pendientes» (UX-26).
 - `tsconfig.json` de la API incluía `prisma/seed.ts` fuera de `rootDir`, lo que
   impedía la verificación de tipos. Los scripts que se ejecutan con `tsx` pasan
   a `tsconfig.scripts.json`.

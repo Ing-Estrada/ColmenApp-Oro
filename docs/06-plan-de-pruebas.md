@@ -3,12 +3,13 @@
 ## 1. Estrategia
 
 | Nivel | Qué verifica | Herramienta | Dónde |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Unitaria** | Reglas de dominio y esquemas de validación | Vitest | `packages/shared/src/**/__pruebas__/` |
 | **Integración de datos** | Restricciones e inmutabilidad en PostgreSQL | psql | `apps/api/prisma/pruebas/integridad.sql` |
 | **Integración de API** | Autorización, idempotencia, exportación | Vitest + Supertest | `apps/api/src/**/*.prueba.ts` |
 | **Arranque y configuración** | Rechazo de configuración insegura al iniciar | Ejecución de `dist/main.js` | `src/configuracion/configuracion.ts` |
-| **E2E** | Flujos completos, incluido el modo sin conexión | Playwright | `apps/pwa/pruebas-e2e/` |
+| **Unitaria de interfaz** | Tokens y contraste de los tres temas, componentes de campo, borradores, refresco de sesión | Vitest + Testing Library (happy-dom) | `apps/pwa/src/**/__pruebas__/` (56 pruebas) |
+| **E2E** | El trabajo de campo completo en un teléfono emulado, en modo avión, contra la compilación de producción | Playwright | `apps/pwa/pruebas-e2e/campo.e2e.ts` (11 pruebas) |
 | **Aceptación** | Las situaciones de prueba del cliente | Manual guiada | Este documento, sección 4 |
 | **Usabilidad** | Operación con guantes en campo | Observación en campo | Este documento, sección 5 |
 
@@ -17,7 +18,7 @@ Las pruebas de integridad de base de datos ocupan un lugar poco habitual pero de
 ## 2. Matriz de trazabilidad
 
 | Requisito | Prueba | Estado |
-|---|---|---|
+| --- | --- | --- |
 | RF-01 diagnóstico | `registros.prueba.ts` · RF-01 | Implementada |
 | RF-02 cosecha | `registros.prueba.ts` · RF-02 | Implementada |
 | RF-03 sanidad | `registros.prueba.ts` · RF-03 | Implementada |
@@ -29,7 +30,13 @@ Las pruebas de integridad de base de datos ocupan un lugar poco habitual pero de
 | RF-12 colmenas más productoras | `productividad.consulta.prueba.ts` (2 pruebas, con correcciones aplicadas) | Implementada |
 | RF-14 apiarios, colmenas y carga desde Excel | `hoja-colmenas.prueba.ts` (8 pruebas); `importacion-colmenas.servicio.prueba.ts` (3 pruebas) | Implementada |
 | RF-15 usuarios y contraseñas | `usuarios.servicio.prueba.ts` (2 pruebas) | Implementada |
-| RNF-02 offline | `sincronizacion.e2e.ts` | Pendiente |
+| RNF-01 guantes | `campo.e2e.ts` · objetivos táctiles de 56 px y zona del pulgar | Implementada; con guantes reales, en la sección 5 |
+| RNF-02 offline | `campo.e2e.ts` · inspección completa en modo avión, recuperación de un error y sincronización posterior | Implementada |
+| RNF-03 persistencia | `campo.e2e.ts` · cerrar y reabrir sin red; `borradores.prueba.ts` (6 pruebas) | Parcial: falta reinicio del dispositivo y batería |
+| RNF-10 legibilidad al sol | `tokens.prueba.ts` · texto ≥ 7:1 y bordes ≥ 3:1 en los tres temas | Implementada |
+| RNF-11 menos de 90 s por colmena | Prueba de usabilidad en campo (sección 5) | Pendiente |
+| RNF-13 WCAG 2.1 AA | `tokens.prueba.ts`, `componentes.prueba.tsx`, `estado-envio.prueba.tsx`, `campo.e2e.ts` (texto al 200 %, movimiento reducido) | Parcial: falta el recorrido por teclado y con TalkBack ([`14-verificacion-ux.md`](14-verificacion-ux.md), sección 10) |
+| RNF-17 sin red desde la segunda apertura | `campo.e2e.ts` · abrir y cambiar de pantalla sin red | Implementada; la carga en 3G, pendiente |
 | RNF-04 autorización | `registros.prueba.ts` · RNF-04 | Implementada |
 | RNF-08 auditoría | `integridad.sql` · prueba 13 | Implementada |
 | RNF-15 inmutabilidad | `integridad.sql` · pruebas 1, 2, 3 | Implementada |
@@ -45,7 +52,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/prisma/pruebas/integridad.sq
 ```
 
 | N.º | Verifica |
-|---|---|
+| --- | --- |
 | 1 | Un registro de campo no admite `UPDATE` |
 | 2 | Un registro de campo no admite `DELETE` |
 | 3 | La columna recalculable `ubicacion_verosimil` sí admite actualización |
@@ -127,7 +134,7 @@ Transcritas de la sección 13 del formulario y ampliadas. Se ejecutan con el cli
 Se ejecutan en un apiario real, en jornada real, con los tres usuarios previstos para la capacitación.
 
 | Observación | Criterio de aceptación |
-|---|---|
+| --- | --- |
 | Toques erróneos por guante | Menos de 1 por colmena registrada |
 | Tiempo por colmena | Mediana inferior a 90 segundos |
 | Legibilidad bajo sol directo | Ningún participante requiere sombrear la pantalla |
@@ -142,7 +149,7 @@ Cuatro controles de `cargarConfiguracion()` fueron ejecutados contra el
 artefacto compilado y rechazan el arranque como se espera:
 
 | Condición | Resultado |
-|---|---|
+| --- | --- |
 | Faltan `DATABASE_URL` o los secretos JWT | Rechaza y nombra cada variable ausente |
 | Secretos con valor de ejemplo en producción | Rechaza e indica cómo generarlos |
 | `JWT_ACCESS_SECRET` igual a `JWT_REFRESH_SECRET` | Rechaza y explica el riesgo |
@@ -155,7 +162,7 @@ alguien está mirando.
 ## 7. Pruebas de rendimiento
 
 | Escenario | Umbral |
-|---|---|
+| --- | --- |
 | Carga inicial en red 3G simulada | < 3 s (RNF-17) |
 | Segunda apertura desde memoria local | < 1 s |
 | Exportación XLSX de un año de registros | < 10 s (RNF-18) |
@@ -164,10 +171,12 @@ alguien está mirando.
 
 Los datos sintéticos equivalen a dos años de operación con 200 colmenas (`pnpm --filter @colmenapp/api prisma:seed -- --volumen=proyeccion`).
 
+**Fluidez de la interfaz.** La prueba de punta a punta mide la duración de cada cuadro durante un cambio de paso de la inspección, con la CPU emulada 4 veces más lenta, y exige un p95 por debajo de 34 ms. La medida queda anotada en el informe de Playwright. Resultados en [`14-verificacion-ux.md`](14-verificacion-ux.md), sección 6.
+
 ## 8. Cobertura exigida
 
 | Ámbito | Mínimo |
-|---|---|
+| --- | --- |
 | `packages/shared` | 80 % de líneas, 75 % de ramas |
 | Capa de dominio de la API | 85 % de líneas |
 | Casos de uso de la aplicación | 75 % de líneas |

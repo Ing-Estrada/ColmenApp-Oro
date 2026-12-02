@@ -33,7 +33,7 @@ flowchart TD
 ## 2. Qué muestra cada pantalla de campo
 
 | Pantalla | Migas (móvil, colapsadas) | Franja de identidad | Indicador de pasos | Pie de pantalla |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Apiarios (inicio) | — (raíz) | — | — | Navegación inferior; «Continuar inspección de BO-2007» si hay borrador |
 | Apiario | `Apiarios › Apiario Dos` | — | — | Navegación inferior + «Inspeccionar BO-2003» (la siguiente sin visita hoy) |
 | Colmena | `… › Apiario Dos › BO-2007` | Código y apiario | — | Navegación inferior + «Inspeccionar BO-2007» y «Otro registro» |
@@ -47,7 +47,7 @@ En pantallas anchas (≥ 600 px) las migas se muestran completas. En móvil siem
 ## 3. Retroceso predecible
 
 | Desde | Gesto o botón «atrás» del sistema | Botón «Atrás» de la barra | Miga del padre |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Inspección, paso *n* > 1 | Paso *n*−1 | Paso *n*−1 | Colmena, con confirmación si hay respuestas |
 | Inspección, paso 1 | Colmena; el borrador queda guardado y se avisa | Colmena, con confirmación si hay respuestas | Colmena, con confirmación si hay respuestas |
 | Cosecha, sanidad, corrección | Colmena | — | Colmena, con confirmación si hay datos sin guardar |
@@ -68,8 +68,10 @@ El panel es plano: seis secciones en pestañas (Registros y reportes, Más produ
 
 Las rutas existentes no cambian; los pasos y la restauración de estado viajan en la cadena de consulta.
 
+Las pantallas de campo son estáticas y leen sus datos del teléfono. El service worker las precarga, junto con el contenido de navegación que pide Next.js al cambiar de pantalla. Así, sin red, ir de una pantalla a otra no recarga la página: se conservan las transiciones y los avisos (UX-22). Una ruta de campo nueva se agrega a `RUTAS_DE_CAMPO` en `apps/pwa/next.config.ts`.
+
 | Ruta | Pantalla |
-|---|---|
+| --- | --- |
 | `/` | Apiarios (inicio de campo) |
 | `/apiario?id=…` | Apiario |
 | `/colmena?id=…` | Colmena |

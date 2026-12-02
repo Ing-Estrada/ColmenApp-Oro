@@ -113,24 +113,46 @@ export async function cerrarSesionApi(): Promise<void> {
   }
 }
 
-async function pedirRefresco(): Promise<Sesion | null> {
-  let respuesta: Response;
-  try {
-    respuesta = await fetch(`${URL_API}/auth/refresco`, {
-      method: 'POST',
-      credentials: 'include',
-    });
-  } catch {
-    return null; // Sin red: la sesión local sigue vigente.
-  }
+/**
+ * Pausa antes de reintentar un refresco rechazado. Debe quedar holgadamente
+ * dentro del margen en que el servidor trata un token recién rotado como
+ * carrera y no como robo (MARGEN_CARRERA_MS, 10 s, en la API).
+ */
+const PAUSA_REINTENTO_REFRESCO_MS = 1_000;
 
-  if (respuesta.status === 401) {
-    acceso = null;
-    alCaducar?.();
-    return null;
+async function pedirRefresco(): Promise<Sesion | null> {
+  for (let intento = 1; ; intento++) {
+    let respuesta: Response;
+    try {
+      respuesta = await fetch(`${URL_API}/auth/refresco`, {
+        method: 'POST',
+        credentials: 'include',
+        // Si la página se recarga o se cierra con el refresco en vuelo, el
+        // servidor ya rotó el token: sin `keepalive` el navegador descarta la
+        // respuesta, la cookie nueva se pierde y la carga siguiente presenta
+        // el token viejo. Con `keepalive` la petición termina y la cookie se
+        // guarda aunque la página ya no exista.
+        keepalive: true,
+      });
+    } catch {
+      return null; // Sin red: la sesión local sigue vigente.
+    }
+
+    if (respuesta.status === 401 && intento === 1) {
+      // Puede ser esa carrera: otra carga de la página rotó el token hace un
+      // instante y su cookie todavía no llega. Dentro del margen, el servidor
+      // rechaza sin castigar; un solo reintento la resuelve.
+      await new Promise((resolver) => setTimeout(resolver, PAUSA_REINTENTO_REFRESCO_MS));
+      continue;
+    }
+    if (respuesta.status === 401) {
+      acceso = null;
+      alCaducar?.();
+      return null;
+    }
+    if (!respuesta.ok) return null;
+    return recordarSesion(esquemaSesion.parse(await respuesta.json()));
   }
-  if (!respuesta.ok) return null;
-  return recordarSesion(esquemaSesion.parse(await respuesta.json()));
 }
 
 /**
@@ -140,8 +162,10 @@ async function pedirRefresco(): Promise<Sesion | null> {
 export function refrescarSesion(): Promise<Sesion | null> {
   refrescoEnCurso ??= (async () => {
     try {
-      if (typeof navigator !== 'undefined' && 'locks' in navigator) {
-        return await navigator.locks.request('colmenapp-refresco', pedirRefresco);
+      // Web Locks solo existe en contextos seguros (HTTPS o localhost).
+      const cerrojos = typeof navigator !== 'undefined' ? (navigator.locks as LockManager | null | undefined) : null;
+      if (cerrojos) {
+        return await cerrojos.request('colmenapp-refresco', pedirRefresco);
       }
       return await pedirRefresco();
     } finally {

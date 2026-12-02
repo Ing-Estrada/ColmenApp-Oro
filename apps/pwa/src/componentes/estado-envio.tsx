@@ -34,11 +34,16 @@ export function EstadoEnvio() {
   const { porEnviar, revision } = cola;
   let clase = 'chip-envio';
   let icono = <IconoCheck tamano={TAMANO_ICONO.s} />;
-  let corto: ReactNode = <span className="chip-envio__palabra">Al día</span>;
+  // El nombre accesible empieza con lo que se ve («Al día», «3 pendientes»):
+  // quien maneja el teléfono por voz dice lo que lee (WCAG 2.5.3). En pantallas
+  // angostas solo se ve la cifra, que también queda al principio del nombre.
+  let visible = 'Al día';
+  let corto: ReactNode = <span className="chip-envio__palabra">{visible}</span>;
   let largo = 'Todo está enviado.';
   if (revision > 0) {
     clase += ' chip-envio--revision';
     icono = <IconoTriangulo tamano={TAMANO_ICONO.s} />;
+    visible = `${String(revision)} por revisar`;
     corto = (
       <>
         {revision}
@@ -49,10 +54,12 @@ export function EstadoEnvio() {
   } else if (porEnviar > 0) {
     clase += ' chip-envio--pendiente';
     icono = enLinea ? <IconoPunto tamano={TAMANO_ICONO.s} /> : <IconoSinRed tamano={TAMANO_ICONO.s} />;
+    const palabra = porEnviar === 1 ? 'pendiente' : 'pendientes';
+    visible = `${String(porEnviar)} ${palabra}`;
     corto = (
       <>
         {porEnviar}
-        <span className="chip-envio__palabra"> pendientes</span>
+        <span className="chip-envio__palabra"> {palabra}</span>
       </>
     );
     largo = `${plural(porEnviar, 'registro pendiente', 'registros pendientes')} de enviar.`;
@@ -86,7 +93,7 @@ export function EstadoEnvio() {
       <button
         type="button"
         className={clase}
-        aria-label={`${largo} Ver detalle y enviar.`}
+        aria-label={`${visible}. ${largo} Ver detalle y enviar.`}
         onClick={() => {
           setResultado(null);
           setAbierta(true);

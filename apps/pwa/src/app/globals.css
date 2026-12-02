@@ -325,6 +325,22 @@ button {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  /* Las transiciones entran desplazando el contenido hacia un lado. Sin este
+     recorte, en un teléfono ese desborde momentáneo ensancha el viewport de
+     diseño: la página se aleja y el pie fijo baja y vuelve a subir justo
+     cuando el dedo llega (un toque en «Inspeccionar» caía en la navegación).
+     `clip` no crea un contenedor de desplazamiento: la cabecera pegajosa
+     sigue funcionando. */
+  overflow-x: clip;
+}
+
+/* Navegadores sin `overflow: clip` (Chrome < 90, Safari < 16): se recorta el
+   viewport. En el <html> y no en el <body>, que se volvería contenedor de
+   desplazamiento y desactivaría la cabecera pegajosa. */
+@supports not (overflow-x: clip) {
+  html {
+    overflow-x: hidden;
+  }
 }
 
 .pila {

@@ -23,8 +23,6 @@ import {
   type EstadoBorrador,
   NOMBRE_TAREA,
   RUTA_TAREA,
-  completarBorrador,
-  descartarBorrador,
   restaurarBorrador,
   tieneDatos,
 } from '@/lib/borradores';
@@ -368,7 +366,7 @@ export function DescartarBorrador({
   const descartar = async () => {
     setAbierta(false);
     alDescartar?.();
-    const previo = await descartarBorrador(borrador.id);
+    const previo = await borrador.descartar();
     vibrar();
     const deshacer = previo
       ? {
@@ -554,7 +552,7 @@ export function FormularioRegistro({
 
     setGuardando(true);
     try {
-      await completarBorrador(borrador.id, resultado.data);
+      await borrador.completar(resultado.data);
       terminado.current = true;
       setGuardado(resultado.data);
       window.scrollTo({ top: 0 });

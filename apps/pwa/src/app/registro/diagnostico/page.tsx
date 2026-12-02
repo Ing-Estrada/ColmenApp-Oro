@@ -52,7 +52,7 @@ import {
 import { IndicadorPasos } from '@/componentes/pasos';
 import { obtenerTokenAcceso } from '@/lib/api';
 import { type ColmenaLocal, bdLocal } from '@/lib/bd-local';
-import { type EstadoBorrador, completarBorrador, useBorrador } from '@/lib/borradores';
+import { type EstadoBorrador, useBorrador } from '@/lib/borradores';
 import { sincronizar } from '@/lib/cola-sincronizacion';
 import { formatearFechaHoraCorta } from '@/lib/formato';
 import { useUbicacion } from '@/lib/gps';
@@ -295,7 +295,7 @@ function PasosInspeccion({
     }
     setGuardando(true);
     try {
-      await completarBorrador(borrador.id, resultado.data);
+      await borrador.completar(resultado.data);
       terminado.current = true;
       setGuardado(resultado.data);
       window.scrollTo({ top: 0 });

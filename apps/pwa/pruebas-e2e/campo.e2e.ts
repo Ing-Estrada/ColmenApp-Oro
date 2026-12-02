@@ -29,8 +29,34 @@ async function identidadVisible(): Promise<void> {
   await expect(codigoVisible).toBeInViewport();
 }
 
-test.beforeAll(async ({ browser }, info) => {
-  contexto = await browser.newContext(info.project.use);
+/**
+ * Borradores que quedan en el teléfono. Se espera más que la pausa del
+ * guardado diferido (400 ms): un guardado en espera no debe revivir un
+ * borrador ya completado o descartado.
+ */
+async function borradoresEnElTelefono(): Promise<number> {
+  await pagina.waitForTimeout(1_000);
+  return pagina.evaluate(
+    () =>
+      new Promise<number>((resolver, rechazar) => {
+        const p = indexedDB.open('colmenapp-oro');
+        p.onerror = () => rechazar(p.error);
+        p.onsuccess = () => {
+          const contar = p.result.transaction('borradores').objectStore('borradores').count();
+          contar.onsuccess = () => {
+            resolver(contar.result);
+            p.result.close();
+          };
+          contar.onerror = () => rechazar(contar.error);
+        };
+      }),
+  );
+}
+
+// Dentro de los ganchos, `browser.newContext()` ya aplica las opciones `use`
+// de la configuración (teléfono, origen, idioma, ubicación).
+test.beforeAll(async ({ browser }) => {
+  contexto = await browser.newContext();
   pagina = await contexto.newPage();
 });
 
@@ -53,7 +79,7 @@ test('inspección completa en modo avión: retroceso, salida y reanudación del 
   await contexto.setOffline(true);
   await expect(pagina.getByText('Sin conexión · los datos se guardan en el dispositivo')).toBeVisible();
 
-  await pagina.getByRole('link', { name: /Apiario Dos/ }).first().tap();
+  await pagina.getByRole('link', { name: /^Apiario Dos/ }).tap();
   await expect(pagina.getByRole('heading', { name: 'Colmenas' })).toBeVisible();
   const tarjeta = pagina.locator('.colmena-boton').first();
   codigo = (await tarjeta.locator('.colmena-boton__codigo').textContent())?.trim() ?? '';
@@ -123,10 +149,13 @@ test('inspección completa en modo avión: retroceso, salida y reanudación del 
   await expect(pagina.getByRole('button', { name: /Cuadros\s*12 cuadros/ })).toBeVisible();
 
   await pagina.getByRole('button', { name: 'Tapa' }).tap();
-  await pagina.getByLabel('Notas').fill('Revisar el piso en la próxima visita');
+  await pagina.getByRole('textbox', { name: 'Notas' }).fill('Revisar el piso en la próxima visita');
   await pagina.getByRole('button', { name: `Guardar en ${codigo}` }).tap();
   await expect(pagina.getByRole('heading', { name: 'Guardado en el dispositivo' })).toBeVisible();
   await expect(pagina.getByRole('button', { name: /1 registro pendiente de enviar/ })).toBeVisible();
+  // Regresión: la nota escrita justo antes de guardar revivía el borrador, y
+  // Apiarios ofrecía «Continuar» una inspección ya guardada.
+  expect(await borradoresEnElTelefono(), 'borradores tras guardar la inspección').toBe(0);
 });
 
 test('recuperación de un error de envío y sincronización posterior', async () => {
@@ -168,10 +197,16 @@ test('descartar un borrador pide confirmación y se puede deshacer durante 5 s',
   await pagina.getByRole('button', { name: 'Deshacer' }).tap();
   await expect(pagina.getByRole('radio', { name: 'Miel' })).toHaveAttribute('aria-checked', 'true');
 
-  // Limpieza: se descarta sin deshacer.
+  // Descartar enseguida tras «Deshacer»: con un guardado aún en espera.
   await pagina.getByRole('button', { name: 'Descartar borrador' }).tap();
   await pagina.getByRole('button', { name: 'Sí, descartar' }).tap();
   await expect(pagina.getByRole('heading', { name: 'Qué se le ha hecho' })).toBeVisible();
+
+  // Regresión: el guardado diferido revivía el borrador recién descartado.
+  expect(await borradoresEnElTelefono(), 'borradores que quedan en el teléfono').toBe(0);
+  await pagina.getByRole('link', { name: 'Apiarios', exact: true }).tap();
+  await expect(pagina.getByText('¿Qué apiario visita hoy?')).toBeVisible();
+  await expect(pagina.locator('.reanudar')).toHaveCount(0);
 });
 
 test('registro rechazado: revisión con la causa y decisión del usuario, sin descartar nada', async () => {
@@ -252,7 +287,7 @@ test('objetivos táctiles de 56 px y acción principal en la zona del pulgar', a
     {
       nombre: 'Apiario',
       ir: async () => {
-        await pagina.getByRole('link', { name: /Apiario Dos/ }).first().tap();
+        await pagina.getByRole('link', { name: /^Apiario Dos/ }).tap();
         await expect(pagina.getByRole('heading', { name: 'Colmenas' })).toBeVisible();
       },
       conAccion: false,
@@ -292,6 +327,31 @@ test('objetivos táctiles de 56 px y acción principal en la zona del pulgar', a
   expect(separacion).toBeGreaterThanOrEqual(12);
 });
 
+test('la navegación inferior no se mueve mientras la pantalla nueva entra', async () => {
+  // Regresión: la transición desplazaba el contenido y, sin recorte, el
+  // teléfono alejaba la página y el pie fijo bajaba y subía bajo el dedo.
+  await pagina.goto('/');
+  await expect(pagina.getByRole('navigation', { name: 'Secciones' })).toBeVisible();
+  await pagina.evaluate(() => {
+    const w = window as unknown as { posiciones: number[] };
+    w.posiciones = [];
+    const inicio = performance.now();
+    const medir = () => {
+      const nav = document.querySelector('.nav-inferior');
+      if (nav) w.posiciones.push(Math.round(nav.getBoundingClientRect().top));
+      if (performance.now() - inicio < 2_000) requestAnimationFrame(medir);
+    };
+    requestAnimationFrame(medir);
+  });
+  await pagina.getByRole('link', { name: /^Apiario Dos/ }).tap();
+  await pagina.locator('.colmena-boton').first().tap();
+  await expect(pagina.getByRole('heading', { name: 'Qué se le ha hecho' })).toBeVisible();
+  await pagina.waitForTimeout(2_100);
+  const posiciones = await pagina.evaluate(() => (window as unknown as { posiciones: number[] }).posiciones);
+  const distintas = [...new Set(posiciones)];
+  expect(distintas, `posiciones de la navegación: ${distintas.join(', ')} px`).toHaveLength(1);
+});
+
 test('texto al 200 %: nada se desborda ni queda fuera de alcance', async () => {
   for (const ruta of ['/', '/sincronizacion', '/cuenta']) {
     await pagina.goto(ruta);
@@ -301,7 +361,7 @@ test('texto al 200 %: nada se desborda ni queda fuera de alcance', async () => {
     expect(desborde, `${ruta}: desborde horizontal en px`).toBeLessThanOrEqual(1);
   }
   await pagina.goto('/');
-  await pagina.getByRole('link', { name: /Apiario Dos/ }).first().tap();
+  await pagina.getByRole('link', { name: /^Apiario Dos/ }).tap();
   await pagina.locator('.colmena-boton').nth(2).tap();
   await pagina.getByRole('link', { name: /^Inspeccionar|^Continuar inspección/ }).tap();
   await pagina.addStyleTag({ content: 'html { font-size: 200% !important; }' });
@@ -314,7 +374,7 @@ test('movimiento reducido: la aplicación sigue plenamente usable y sin animacio
   await pagina.emulateMedia({ reducedMotion: 'reduce' });
   await pagina.goto('/');
   await expect(pagina.locator('html')).toHaveAttribute('data-movimiento', 'reducido');
-  await pagina.getByRole('link', { name: /Apiario Dos/ }).first().tap();
+  await pagina.getByRole('link', { name: /^Apiario Dos/ }).tap();
   await pagina.locator('.colmena-boton').nth(3).tap();
   await pagina.getByRole('link', { name: /^Inspeccionar|^Continuar inspección/ }).tap();
   await expect(pagina.locator('.pasos__texto')).toBeVisible();
@@ -325,13 +385,33 @@ test('movimiento reducido: la aplicación sigue plenamente usable y sin animacio
   await pagina.emulateMedia({ reducedMotion: null });
 });
 
+test('recargar con el refresco de la sesión en vuelo no la cierra', async () => {
+  // Regresión: la recarga abortaba la respuesta de un refresco que el servidor
+  // ya había rotado; la cookie nueva se perdía, la carga siguiente presentaba
+  // el token viejo (401) y el apicultor quedaba fuera de su sesión.
+  for (let vuelta = 0; vuelta < 5; vuelta++) {
+    const sale = pagina
+      .waitForRequest((r) => r.url().includes('/auth/refresco'), { timeout: 10_000 })
+      .catch(() => null);
+    await pagina.goto('/', { waitUntil: 'commit' });
+    await sale;
+    await pagina.reload();
+    await expect(pagina.getByText('¿Qué apiario visita hoy?')).toBeVisible();
+  }
+  // Más que la pausa del reintento (1 s): si la sesión se fuera a cerrar, ya
+  // se habría cerrado.
+  await pagina.waitForTimeout(1_500);
+  await expect(pagina).toHaveURL(/\/$/);
+  await expect(pagina.getByText(/Su sesión terminó/)).toHaveCount(0);
+});
+
 test('rendimiento: el cambio de paso con la CPU 4 veces más lenta', async () => {
   await pagina.goto('/');
   await pagina.evaluate(() => {
     localStorage.removeItem('colmenapp:equipo-lento');
   });
   await pagina.reload();
-  await pagina.getByRole('link', { name: /Apiario Dos/ }).first().tap();
+  await pagina.getByRole('link', { name: /^Apiario Dos/ }).tap();
   await pagina.locator('.colmena-boton').nth(4).tap();
   await pagina.getByRole('link', { name: /^Inspeccionar|^Continuar inspección/ }).tap();
   await expect(pagina.locator('.pasos__texto', { hasText: 'Paso 1 de 6' })).toBeVisible();

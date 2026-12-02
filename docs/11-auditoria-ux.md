@@ -5,7 +5,7 @@ Evaluación de la interfaz tal como estaba el 2026-12-01 (commit `0b6b0f0`), con
 ## Escala de severidad
 
 | Severidad | Criterio en este dominio |
-|---|---|
+| --- | --- |
 | **Crítica** | Puede perder datos de campo o dejar un registro en la colmena equivocada. Un registro perdido obliga a volver al apiario |
 | **Alta** | Frena la tarea principal o exige reacomodar el teléfono con la mano enguantada |
 | **Media** | Fricción repetida, o incumplimiento de una meta de la especificación de interfaz |
@@ -16,7 +16,7 @@ Heurísticas citadas: H1 a H10 son las diez heurísticas de Nielsen (1994/2024);
 ## Hallazgos
 
 | ID | Hallazgo | Dónde | Principio vulnerado | Severidad | Resolución |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | UX-01 | La identidad de la colmena sale de la pantalla al bajar por el formulario: el código aparece una vez arriba y el botón «Guardar» no la nombra. Registrar en la colmena equivocada es el error más costoso del dominio | Diagnóstico, cosecha, sanidad | H1 Visibilidad del estado; H5 Prevención de errores | Crítica | Franja de identidad fija (código, apiario y fecha) en todo formulario; el botón final dice «Guardar en BO-2007» |
 | UX-02 | El diagnóstico vive solo en la memoria de la página: si el teléfono se bloquea, entra una llamada o el sistema cierra la aplicación, se pierden todas las respuestas y no hay forma de retomarlas | Diagnóstico | H5 Prevención de errores; H3 Control y libertad | Crítica | Borrador guardado en el dispositivo en cada paso, con sello «Guardado localmente · 10:42» y reanudación explícita |
 | UX-03 | «Volver» sale del formulario sin confirmar y descarta lo capturado | Encabezado de los formularios | H3 Control y libertad; H5 | Crítica | El borrador persiste; salir a mitad de una inspección pide confirmación en una hoja inferior |
@@ -39,6 +39,18 @@ Heurísticas citadas: H1 a H10 son las diez heurísticas de Nielsen (1994/2024);
 | UX-20 | Las confirmaciones son avisos insertos en la página, con estilos distintos en cada pantalla | Cerrar sesión, panel | H4 Consistencia | Baja | Hoja inferior única con asa y cierre por deslizamiento o botón |
 | UX-21 | Dependencias que nada importa: `@tanstack/react-query`, `react-hook-form`, `@hookform/resolvers`, `tailwindcss`, `autoprefixer` | `apps/pwa/package.json` | Mantenimiento | Baja | Retiradas |
 
+## Hallazgos de la verificación, después del rediseño
+
+La prueba de punta a punta en modo avión ([`14-verificacion-ux.md`](14-verificacion-ux.md)) encontró cuatro defectos más. No se ven en una pantalla suelta: aparecen al encadenar pantallas sin red, con un toque rápido o con una recarga. La revisión de los criterios WCAG encontró un quinto. Los cinco quedaron corregidos y cada uno tiene una prueba que lo repite.
+
+| ID | Hallazgo | Dónde | Principio vulnerado | Severidad | Resolución |
+| --- | --- | --- | --- | --- | --- |
+| UX-22 | Sin red, cada cambio de pantalla recargaba la página entera. El service worker tenía el HTML precargado, pero no el contenido de navegación que pide Next.js al cambiar de pantalla, y esa petición fallaba. Resultado: sin transiciones, con parpadeo, y se perdía lo que vive en memoria, como el aviso «… guardada como borrador · Continuar» | Toda la navegación de campo sin red | H1; especificación §1 y §6 | Alta | El service worker precarga el contenido de navegación de cada pantalla de campo al instalarse y lo sirve sin red. Es el mismo para cualquier `?id=…` porque las pantallas son estáticas (se comprobó comparando las respuestas del servidor) |
+| UX-23 | La pantalla nueva entra desplazándose desde un costado. Ese desborde momentáneo hacía que el teléfono alejara la página, y la barra inferior bajaba y volvía a subir durante 250 ms: un toque rápido en «Inspeccionar» caía en la navegación | Todas las transiciones entre niveles | Especificación §2 (botón primario siempre alcanzable; navegación inferior fija) | Alta | Recorte horizontal (`overflow-x: clip`) en el contenedor de la aplicación. Una prueba mide la posición de la barra cuadro a cuadro durante la transición |
+| UX-24 | Un guardado diferido revivía el borrador después de descartarlo o, peor, después de guardar el registro. Pasaba con la nota dictada justo antes de «Guardar» o con el formulario recién restaurado con «Deshacer». Apiarios ofrecía entonces «Continuar» una inspección ya guardada, con riesgo de registrarla dos veces | Inspección, cosecha, sanidad | H5 Prevención de errores; especificación §5 | Crítica | Completar y descartar pasan por el borrador, que cancela el guardado en espera y no admite más. Si el registro no se pudo guardar, el borrador sigue y vuelve a guardar lo último capturado |
+| UX-25 | Recargar o cerrar la página con un refresco de sesión en vuelo dejaba al apicultor fuera de su sesión. El servidor ya había rotado el token y el navegador descartaba la cookie nueva | Apertura de cualquier pantalla con sesión | H9 Ayudar a recuperarse de errores; especificación §5 | Alta | El refresco viaja con `keepalive`, y un rechazo por esa carrera se reintenta una vez dentro del margen en que el servidor no lo trata como robo |
+| UX-26 | El indicador de envío mostraba «Al día» o «3 pendientes», pero su nombre accesible decía «Todo está enviado…» o «3 registros pendientes…»: quien usa el teléfono por voz dice lo que ve y el control no responde. Con un solo registro mostraba «1 pendientes» | Franja superior de toda pantalla de campo | WCAG 2.5.3 Etiqueta en el nombre (A) | Media | El nombre empieza con el texto visible («1 pendiente. 1 registro pendiente de enviar. Ver detalle y enviar.»), en singular cuando corresponde. Prueba unitaria por estado |
+
 ## Lo que ya funciona y se conserva
 
 - Objetivos táctiles de 56 px en opciones y 64 px en pulsadores y botón principal (RNF-01), medidos en las pruebas.
@@ -50,7 +62,7 @@ Heurísticas citadas: H1 a H10 son las diez heurísticas de Nielsen (1994/2024);
 ## Puntos de la especificación que no aplican tal cual
 
 | Pedido | Por qué no aplica | Qué se hace |
-|---|---|---|
+| --- | --- | --- |
 | «Eliminar inspección» con confirmación y Deshacer | Ningún registro de campo se modifica ni se elimina, por ningún rol (SRS §3.1, tabla 3 del formulario); lo impiden además los triggers de la base de datos | Solo se descarta un **borrador** sin guardar, con confirmación y Deshacer de 5 s. Un registro guardado se corrige con una enmienda (RF-07) |
 | Pantalla de conflicto entre versión local y remota | Los registros son inmutables y cada uno nace con un identificador único del dispositivo: dos dispositivos nunca compiten por la misma fila ([`05-estrategia-offline-y-sincronizacion.md`](05-estrategia-offline-y-sincronizacion.md)) | El caso análogo es el registro que el servidor **rechaza**: pantalla de revisión con la causa en lenguaje claro, el dato local y la decisión del usuario. Nada se descarta solo |
 | Rol «coordinador» | El SRS define dos roles | Las vistas de coordinador corresponden al panel del Apicultor Administrador |

@@ -103,6 +103,19 @@ export interface EstadoBorrador {
   /** Coordenadas del GPS, en cuanto las haya; la primera lectura buena se conserva. */
   fijarCoordenadas: (c: Coordenadas | null) => void;
   leerCoordenadas: () => Coordenadas | null;
+  /**
+   * Convierte el borrador en registro (completarBorrador). Como descartar,
+   * cancela el guardado en espera y no admite más: sin esto, la nota dictada
+   * justo antes de «Guardar» revivía el borrador de un registro ya guardado y
+   * Apiarios ofrecía «Continuar» algo terminado. Si falla, el borrador sigue.
+   */
+  completar: (registro: RegistroCampo) => Promise<void>;
+  /**
+   * Borra el borrador y devuelve lo borrado, para «Deshacer». Cancela el
+   * guardado que estuviera en espera y no admite más: sin esto, el guardado
+   * diferido (o el que se hace al salir de la pantalla) lo volvía a crear.
+   */
+  descartar: () => Promise<BorradorRegistro | undefined>;
   /** Vuelve a empezar con un borrador nuevo (tras descartar). */
   reiniciar: () => void;
 }
@@ -115,6 +128,13 @@ export function useBorrador(colmenaId: string, tipo: TipoRegistro): EstadoBorrad
   const coordenadas = useRef<Coordenadas | null>(null);
   const ultimo = useRef<{ valores: Record<string, unknown>; paso: number } | null>(null);
   const pendiente = useRef<number | null>(null);
+  /** Completado o descartado: nada de lo que quede por guardar lo revive. */
+  const cerrado = useRef(false);
+
+  const cancelarPendiente = useCallback(() => {
+    if (pendiente.current !== null) window.clearTimeout(pendiente.current);
+    pendiente.current = null;
+  }, []);
 
   useEffect(() => {
     let vigente = true;
@@ -136,8 +156,8 @@ export function useBorrador(colmenaId: string, tipo: TipoRegistro): EstadoBorrad
 
   const guardar = useCallback(
     async (valores: Record<string, unknown>, paso?: number) => {
-      if (pendiente.current !== null) window.clearTimeout(pendiente.current);
-      pendiente.current = null;
+      cancelarPendiente();
+      if (cerrado.current) return;
       const p = paso ?? ultimo.current?.paso ?? 1;
       ultimo.current = { valores, paso: p };
       // Un formulario sin ningún dato no deja borrador que reanudar.
@@ -153,16 +173,17 @@ export function useBorrador(colmenaId: string, tipo: TipoRegistro): EstadoBorrad
       });
       setGuardadoEn(momento);
     },
-    [id, colmenaId, tipo, iniciadoEn],
+    [id, colmenaId, tipo, iniciadoEn, cancelarPendiente],
   );
 
   const guardarPronto = useCallback(
     (valores: Record<string, unknown>, paso?: number) => {
-      if (pendiente.current !== null) window.clearTimeout(pendiente.current);
+      cancelarPendiente();
+      if (cerrado.current) return;
       ultimo.current = { valores, paso: paso ?? ultimo.current?.paso ?? 1 };
       pendiente.current = window.setTimeout(() => void guardar(valores, paso), 400);
     },
-    [guardar],
+    [guardar, cancelarPendiente],
   );
 
   // Lo que quedó por guardar se guarda al salir de la pantalla.
@@ -180,13 +201,45 @@ export function useBorrador(colmenaId: string, tipo: TipoRegistro): EstadoBorrad
     if (c && !coordenadas.current) coordenadas.current = c;
   }, []);
 
+  const completar = useCallback(
+    async (registro: RegistroCampo) => {
+      cerrado.current = true;
+      cancelarPendiente();
+      try {
+        await completarBorrador(id, registro);
+        ultimo.current = null;
+      } catch (error) {
+        // No se guardó: el borrador sigue y lo último capturado se vuelve a guardar.
+        cerrado.current = false;
+        const pendienteDeGuardar = ultimo.current;
+        if (pendienteDeGuardar) {
+          pendiente.current = window.setTimeout(
+            () => void guardar(pendienteDeGuardar.valores, pendienteDeGuardar.paso),
+            400,
+          );
+        }
+        throw error;
+      }
+    },
+    [id, cancelarPendiente, guardar],
+  );
+
+  const descartar = useCallback(async () => {
+    cerrado.current = true;
+    cancelarPendiente();
+    ultimo.current = null;
+    return descartarBorrador(id);
+  }, [id, cancelarPendiente]);
+
   const reiniciar = useCallback(() => {
+    cancelarPendiente();
+    cerrado.current = false;
     setId(nuevoUuid());
     setIniciadoEn(new Date().toISOString());
     setGuardadoEn(null);
     coordenadas.current = null;
     ultimo.current = null;
-  }, []);
+  }, [cancelarPendiente]);
 
   const leerCoordenadas = useCallback(() => coordenadas.current, []);
 
@@ -199,6 +252,8 @@ export function useBorrador(colmenaId: string, tipo: TipoRegistro): EstadoBorrad
     guardarPronto,
     fijarCoordenadas,
     leerCoordenadas,
+    completar,
+    descartar,
     reiniciar,
   };
 }
