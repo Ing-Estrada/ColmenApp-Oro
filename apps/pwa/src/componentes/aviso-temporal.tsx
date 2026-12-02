@@ -18,7 +18,7 @@ export function AvisoTemporalVisible() {
   }, [aviso]);
 
   return (
-    <div role="status" aria-live="polite" className="solo-lectores-contenedor">
+    <div role="status" aria-live="polite">
       {aviso ? (
         <div className="aviso-temporal" key={aviso.id}>
           <span>{aviso.mensaje}</span>

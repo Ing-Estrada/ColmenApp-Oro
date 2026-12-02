@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from 'dexie-react-hooks';
 import Link from 'next/link';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { obtenerTokenAcceso } from '@/lib/api';
 import { enviarAhora, resumenCola } from '@/lib/cola-sincronizacion';
 import { useEnLinea } from '@/lib/conexion';
@@ -34,17 +34,27 @@ export function EstadoEnvio() {
   const { porEnviar, revision } = cola;
   let clase = 'chip-envio';
   let icono = <IconoCheck tamano={TAMANO_ICONO.s} />;
-  let corto = 'Al día';
+  let corto: ReactNode = 'Al día';
   let largo = 'Todo está enviado.';
   if (revision > 0) {
     clase += ' chip-envio--revision';
     icono = <IconoTriangulo tamano={TAMANO_ICONO.s} />;
-    corto = `${String(revision)} por revisar`;
+    corto = (
+      <>
+        {revision}
+        <span className="chip-envio__palabra"> por revisar</span>
+      </>
+    );
     largo = `${plural(revision, 'registro requiere', 'registros requieren')} revisión.`;
   } else if (porEnviar > 0) {
     clase += ' chip-envio--pendiente';
     icono = enLinea ? <IconoPunto tamano={TAMANO_ICONO.s} /> : <IconoSinRed tamano={TAMANO_ICONO.s} />;
-    corto = `${String(porEnviar)} pendientes`;
+    corto = (
+      <>
+        {porEnviar}
+        <span className="chip-envio__palabra"> pendientes</span>
+      </>
+    );
     largo = `${plural(porEnviar, 'registro pendiente', 'registros pendientes')} de enviar.`;
   }
 

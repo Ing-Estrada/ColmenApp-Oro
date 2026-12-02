@@ -479,9 +479,14 @@ button {
   padding-bottom: calc(var(--alto-pie, 0px) + var(--esp-6));
 }
 
-/* Una tarea lineal (inspección) apoya su contenido abajo, en la zona del pulgar. */
+/* Una tarea lineal (inspección) apoya su contenido abajo, en la zona del pulgar;
+   lo marcado .arriba (una acción destructiva) queda en la parte alta. */
 .marco__principal--al-pie {
   justify-content: flex-end;
+}
+
+.arriba {
+  margin-bottom: auto;
 }
 
 .marco__pie {
@@ -615,6 +620,14 @@ button {
   white-space: nowrap;
 }
 
+/* En pantallas estrechas el indicador muestra ícono y número; el texto
+   completo está siempre en su etiqueta accesible y en la hoja de detalle. */
+@media (max-width: 24.99rem) {
+  .chip-envio__palabra {
+    display: none;
+  }
+}
+
 .chip-envio--pendiente {
   border-color: var(--color-sobre-encabezado);
 }
@@ -650,6 +663,7 @@ button {
 }
 
 .identidad__codigo {
+  view-transition-name: colmena-codigo;
   font-size: var(--texto-2xl);
   font-weight: var(--peso-cifra);
   letter-spacing: 0.02em;
