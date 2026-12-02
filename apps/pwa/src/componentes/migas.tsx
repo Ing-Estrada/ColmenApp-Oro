@@ -75,7 +75,7 @@ export function Migas({
               >
                 …
               </Link>
-              <IconoFlecha className="migas__separador" tamano={TAMANO_ICONO.s} />
+              <IconoFlecha className="migas__separador" tamano={TAMANO_ICONO.xs} />
             </li>
           ) : null}
           {migas.map((m, i) => {
@@ -101,7 +101,7 @@ export function Migas({
                   </Link>
                 )}
                 {esActual ? null : (
-                  <IconoFlecha className="migas__separador" tamano={TAMANO_ICONO.s} />
+                  <IconoFlecha className="migas__separador" tamano={TAMANO_ICONO.xs} />
                 )}
               </li>
             );

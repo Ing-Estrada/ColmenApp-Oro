@@ -102,7 +102,8 @@
   --elevacion-1: 0 1px 2px rgb(28 26 20 / 0.08), 0 4px 12px rgb(28 26 20 / 0.06);
   --elevacion-2: 0 -2px 12px rgb(28 26 20 / 0.12);
 
-  /* Iconos: una sola familia de trazo, cuatro tamaños. */
+  /* Iconos: una sola familia de trazo, cinco tamaños (el menor, para separadores). */
+  --icono-xs: 16px;
   --icono-s: 20px;
   --icono-m: 24px;
   --icono-l: 32px;
@@ -449,13 +450,25 @@ button {
   gap: var(--esp-1);
 }
 
-.marco__barra a,
-.marco__barra button {
+/* Solo los controles propios de la franja. La hoja de detalle del envío vive
+   dentro de la franja en el DOM (se pinta encima, en la capa superior) y no
+   debe heredar el texto claro del encabezado. */
+.boton-volver,
+.migas__enlace,
+.migas__actual,
+.migas__separador,
+.chip-envio {
   color: var(--color-sobre-encabezado);
 }
 
-.marco__barra :focus-visible {
+.boton-volver:focus-visible,
+.migas__enlace:focus-visible,
+.chip-envio:focus-visible {
   outline-color: var(--color-enfoque-sobre-encabezado);
+}
+
+.hoja {
+  color: var(--color-texto);
 }
 
 .marco__titulo {
@@ -579,7 +592,7 @@ button {
   min-height: var(--toque-min);
   display: inline-flex;
   align-items: center;
-  padding: 0 var(--esp-2);
+  padding: 0 var(--esp-1);
   border-radius: var(--radio-s);
   white-space: nowrap;
   font-size: var(--texto-s);
@@ -618,7 +631,9 @@ button {
 
 .chip-envio {
   flex: none;
+  min-width: var(--toque-min);
   min-height: var(--toque-min);
+  justify-content: center;
   display: inline-flex;
   align-items: center;
   gap: var(--esp-2);

@@ -175,7 +175,7 @@ export const IconoCargando = (p: PropsIcono) => (
 );
 
 /** Tamaños normalizados (tokens --icono-*): una sola familia, cuatro medidas. */
-export const TAMANO_ICONO = { s: 20, m: 24, l: 32, xl: 56 } as const;
+export const TAMANO_ICONO = { xs: 16, s: 20, m: 24, l: 32, xl: 56 } as const;
 
 /**
  * Nivel de una escala ordinal (reservas, estado de la cámara de cría): barras
