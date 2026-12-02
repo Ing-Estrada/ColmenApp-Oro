@@ -43,7 +43,7 @@
   --color-seleccion-borde: #5c4118;
   --color-exito: #145a30;
   --color-advertencia: #6e4700;
-  --color-error: #a32015;
+  --color-error: #9a1d13;
   --color-pendiente: #5c4118;
   --color-enfoque: #1c1a14;
   --color-enfoque-sobre-encabezado: #ffd700;
@@ -66,8 +66,10 @@
   --peso-fuerte: 700;
   --peso-titulo: 750;
   --peso-cifra: 800;
+  --texto-panel: 1rem; /* 16 px: panel de escritorio, sin guantes */
   --interlineado: 1.45;
   --interlineado-ajustado: 1.2;
+  --subrayado-separacion: 3px;
 
   /* Espaciado, escala 4/8. */
   --esp-1: 0.25rem;
@@ -117,6 +119,9 @@
   --curva-salida: cubic-bezier(0.4, 0, 1, 1);
   --escala-presion: 0.97;
   --desplazamiento-transicion: 2.5rem;
+  /* Indeterminados (giro de carga, brillo del esqueleto): ritmo continuo. */
+  --dur-giro: 1200ms;
+  --dur-brillo: 1400ms;
 
   /* Capas y anchos */
   --capa-barra: 15;
@@ -266,7 +271,7 @@ p {
 
 a {
   color: var(--color-acento);
-  text-underline-offset: 3px;
+  text-underline-offset: var(--subrayado-separacion);
 }
 
 button,
@@ -817,7 +822,7 @@ button {
   border-color: transparent;
   background: transparent;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: var(--subrayado-separacion);
 }
 
 .botonera {
@@ -1456,7 +1461,7 @@ textarea.entrada--corta {
     transparent
   );
   transform: translateX(-100%);
-  animation: brillo 1.4s var(--curva-estandar) infinite;
+  animation: brillo var(--dur-brillo) var(--curva-estandar) infinite;
 }
 
 :root[data-movimiento='reducido'] .esqueleto__bloque::after {
@@ -1646,7 +1651,7 @@ textarea.entrada--corta {
 
 /* El progreso indeterminado es el único caso de curva lineal. */
 .girando {
-  animation: girar 1.2s linear infinite;
+  animation: girar var(--dur-giro) linear infinite;
 }
 
 :root[data-movimiento='reducido'] .girando {
@@ -1773,7 +1778,7 @@ textarea.entrada--corta {
 }
 
 .panel {
-  font-size: 1rem;
+  font-size: var(--texto-panel);
 }
 
 .panel .contenido {
@@ -1821,13 +1826,13 @@ textarea.entrada--corta {
 .panel .entrada,
 .panel .boton {
   min-height: 2.75rem;
-  font-size: 1rem;
+  font-size: var(--texto-panel);
 }
 
 .panel .boton--primario {
   width: auto;
   min-height: 3rem;
-  font-size: 1rem;
+  font-size: var(--texto-panel);
 }
 
 .panel .boton--secundario {
