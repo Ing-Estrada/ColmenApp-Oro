@@ -146,7 +146,10 @@ export class RegistrosConsulta {
       ...contexto,
     });
 
-    const dia = (d: Date) => d.toISOString().slice(0, 10);
+    // Día de calendario en Colombia: en UTC, el cierre del 31 de diciembre a
+    // las 23:59 de Bogotá ya sería 1 de enero.
+    const dia = (d: Date) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(d);
     return { archivo, nombre: `colmenapp-registros_${dia(desde)}_${dia(hasta)}.xlsx` };
   }
 

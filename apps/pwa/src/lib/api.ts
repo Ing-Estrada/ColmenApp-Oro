@@ -45,6 +45,15 @@ async function errorDesde(respuesta: Response): Promise<ErrorApi> {
   if (respuesta.status === 429) {
     return new ErrorApi('Demasiados intentos seguidos. Espere un minuto y vuelva a intentar.', 429);
   }
+  // Los errores internos traen el texto genérico de NestJS, en inglés y sin
+  // nada que el usuario pueda hacer: se reemplaza por un mensaje en español.
+  if (respuesta.status >= 500) {
+    return new ErrorApi(
+      'El servidor tuvo un problema y no completó la operación. Intente de nuevo; si se repite, ' +
+        'avise al responsable técnico.',
+      respuesta.status,
+    );
+  }
 
   let cuerpo: unknown = null;
   try {

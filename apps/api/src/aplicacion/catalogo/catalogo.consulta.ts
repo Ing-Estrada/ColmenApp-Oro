@@ -15,7 +15,7 @@ export class CatalogoConsulta {
   constructor(private readonly prisma: PrismaServicio) {}
 
   async obtener(): Promise<CatalogoCampo> {
-    const [apiarios, colmenas, tareas] = await Promise.all([
+    const [apiarios, colmenas, tareas, ultimos] = await Promise.all([
       this.prisma.apiario.findMany({ where: { activo: true }, orderBy: { nombre: 'asc' } }),
       this.prisma.colmena.findMany({
         where: { apiario: { activo: true }, estado: { notIn: ['PERDIDA', 'TRASLADADA'] } },
@@ -27,7 +27,14 @@ export class CatalogoConsulta {
         include: INCLUIR_TAREA,
         orderBy: { fechaObjetivo: 'asc' },
       }),
+      // Última visita de cada colmena, para que un dispositivo nuevo sepa qué
+      // colmenas ya se revisaron aunque no las haya registrado él.
+      this.prisma.registroCampo.groupBy({ by: ['colmenaId'], _max: { fechaEvento: true } }),
     ]);
+
+    const ultimoPorColmena = new Map(
+      ultimos.map((u) => [u.colmenaId, u._max.fechaEvento?.toISOString() ?? null]),
+    );
 
     return {
       generadoEn: new Date().toISOString(),
@@ -45,6 +52,7 @@ export class CatalogoConsulta {
         apiarioId: c.apiarioId,
         apiarioNombre: c.apiario.nombre,
         estado: c.estado,
+        ultimoRegistro: ultimoPorColmena.get(c.id) ?? null,
       })),
       tareas: tareas.map(aTareaVista),
     };

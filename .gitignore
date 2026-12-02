@@ -50,5 +50,10 @@ logs/
 # Generado por Next.js
 next-env.d.ts
 
+# Service worker generado por Serwist en cada compilación
+apps/pwa/public/sw.js
+apps/pwa/public/sw.js.map
+apps/pwa/public/swe-worker-*.js
+
 # Muestras generadas para presentar al cliente
 muestras/

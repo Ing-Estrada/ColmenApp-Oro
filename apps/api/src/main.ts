@@ -33,6 +33,8 @@ async function arrancar(): Promise<void> {
     origin: config.corsOrigenesPermitidos,
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    // Sin esto el navegador oculta el nombre del archivo XLSX a la PWA.
+    exposedHeaders: ['Content-Disposition'],
   });
 
   // `/health` queda fuera del prefijo: es la ruta que consulta el

@@ -44,6 +44,8 @@ export interface ColmenaVista {
   readonly apiarioId: string;
   readonly apiarioNombre: string;
   readonly estado: string;
+  /** Fecha del registro más reciente en el servidor, de cualquier dispositivo. */
+  readonly ultimoRegistro: string | null;
 }
 
 export interface TareaVista {

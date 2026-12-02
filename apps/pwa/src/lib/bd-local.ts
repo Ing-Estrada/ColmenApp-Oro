@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Enmienda, RegistroCampo } from '@colmenapp/shared';
+import { nuevoUuid } from './uuid';
 
 /**
  * Base de datos local del dispositivo (RNF-02, RNF-03).
@@ -47,6 +48,8 @@ export interface ColmenaLocal {
   apiarioId: string;
   apiarioNombre: string;
   estado: string;
+  /** Último registro conocido por el servidor (de cualquier dispositivo). */
+  ultimoRegistro?: string | null;
   actualizadoEn: number;
 }
 
@@ -127,7 +130,7 @@ export async function obtenerDispositivoId(): Promise<string> {
   const existente = await bdLocal.metadatos.get('dispositivoId');
   if (existente) return existente.valor;
 
-  const nuevo = crypto.randomUUID();
+  const nuevo = nuevoUuid();
   await bdLocal.metadatos.put({ clave: 'dispositivoId', valor: nuevo });
   return nuevo;
 }
