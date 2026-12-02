@@ -54,7 +54,7 @@ import { obtenerTokenAcceso } from '@/lib/api';
 import { type ColmenaLocal, bdLocal } from '@/lib/bd-local';
 import { type EstadoBorrador, completarBorrador, useBorrador } from '@/lib/borradores';
 import { sincronizar } from '@/lib/cola-sincronizacion';
-import { formatearFechaHora } from '@/lib/formato';
+import { formatearFechaHoraCorta } from '@/lib/formato';
 import { useUbicacion } from '@/lib/gps';
 import {
   TOTAL_PASOS,
@@ -311,7 +311,7 @@ function PasosInspeccion({
     codigo: colmena.codigo,
     apiario: colmena.apiarioNombre,
     tarea: 'Inspección',
-    fecha: formatearFechaHora(borrador.iniciadoEn),
+    fecha: formatearFechaHoraCorta(borrador.iniciadoEn),
   };
 
   if (guardado) {
@@ -346,7 +346,13 @@ function PasosInspeccion({
             disabled={guardando}
           >
             <IconoCheck />
-            {guardando ? 'Guardando…' : `Guardar en ${colmena.codigo}`}
+            {guardando ? (
+              'Guardando…'
+            ) : (
+              <span>
+                Guardar en <span className="sin-salto">{colmena.codigo}</span>
+              </span>
+            )}
           </button>
         ) : (
           <button

@@ -39,7 +39,7 @@ import { type ColmenaLocal, bdLocal, guardarEnmiendaLocal } from '@/lib/bd-local
 import { sincronizar } from '@/lib/cola-sincronizacion';
 import { useEnLinea } from '@/lib/conexion';
 import { combinar, diferencias } from '@/lib/correcciones';
-import { detallesDeValores, formatearFechaHora } from '@/lib/formato';
+import { detallesDeValores, formatearFechaHora, formatearFechaHoraCorta } from '@/lib/formato';
 import {
   FALTANTES,
   MOTIVOS_CORRECCION,
@@ -393,7 +393,7 @@ function FormularioCorreccion({
       codigo: colmena.codigo,
       apiario: colmena.apiarioNombre,
       tarea: `Corrección de ${ETIQUETAS.tipoRegistro[vigentes.tipo].toLowerCase()}`,
-      fecha: formatearFechaHora(fechaEvento),
+      fecha: formatearFechaHoraCorta(fechaEvento),
     },
   };
 

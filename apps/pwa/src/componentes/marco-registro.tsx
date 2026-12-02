@@ -29,7 +29,7 @@ import {
   tieneDatos,
 } from '@/lib/borradores';
 import { sincronizar } from '@/lib/cola-sincronizacion';
-import { formatearFechaHora, formatearNumero } from '@/lib/formato';
+import { formatearFechaHoraCorta, formatearNumero } from '@/lib/formato';
 import { type EstadoUbicacion, useUbicacion } from '@/lib/gps';
 import { VIBRACION, vibrar } from '@/lib/hapticos';
 import { anotarDireccion, guardarDesplazamiento } from '@/lib/navegacion';
@@ -273,14 +273,14 @@ export function Confirmacion({
       <div className="botonera ancho-completo">
         {datos?.siguiente ? (
           <EnlaceOtraColmena colmenaId={datos.siguiente.id} className="boton boton--primario">
-            Siguiente colmena: {datos.siguiente.codigo}
+            Siguiente colmena: <span className="sin-salto">{datos.siguiente.codigo}</span>
             <IconoFlecha />
           </EnlaceOtraColmena>
         ) : datos ? (
           <p className="texto-suave">Era la última colmena de {colmena.apiarioNombre}.</p>
         ) : null}
         <EnlaceCampo href={`/colmena?id=${colmena.id}`} className="boton boton--secundario">
-          Otro registro en {colmena.codigo}
+          Otro registro en <span className="sin-salto">{colmena.codigo}</span>
         </EnlaceCampo>
         <EnlaceCampo href={`/apiario?id=${colmena.apiarioId}`} className="boton boton--secundario">
           Volver a {colmena.apiarioNombre}
@@ -577,7 +577,7 @@ export function FormularioRegistro({
         codigo: colmena.codigo,
         apiario: colmena.apiarioNombre,
         tarea: titulo,
-        fecha: formatearFechaHora(borrador.iniciadoEn),
+        fecha: formatearFechaHoraCorta(borrador.iniciadoEn),
       }}
       interceptarSalida={interceptarSalida}
       {...(guardado
@@ -592,7 +592,13 @@ export function FormularioRegistro({
                   disabled={guardando}
                 >
                   <IconoCheck />
-                  {guardando ? 'Guardando…' : `Guardar en ${colmena.codigo}`}
+                  {guardando ? (
+                    'Guardando…'
+                  ) : (
+                    <span>
+                      Guardar en <span className="sin-salto">{colmena.codigo}</span>
+                    </span>
+                  )}
                 </button>
               </div>
             ),

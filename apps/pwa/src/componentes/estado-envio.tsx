@@ -34,7 +34,7 @@ export function EstadoEnvio() {
   const { porEnviar, revision } = cola;
   let clase = 'chip-envio';
   let icono = <IconoCheck tamano={TAMANO_ICONO.s} />;
-  let corto: ReactNode = 'Al día';
+  let corto: ReactNode = <span className="chip-envio__palabra">Al día</span>;
   let largo = 'Todo está enviado.';
   if (revision > 0) {
     clase += ' chip-envio--revision';

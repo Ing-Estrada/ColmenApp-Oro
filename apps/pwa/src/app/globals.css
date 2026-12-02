@@ -416,6 +416,12 @@ button {
 /* Franja superior: orientación (migas), identidad y estado de envío.
    Tercio inferior: acciones. Ver docs/12-mapa-de-navegacion.md. */
 
+.marco {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
 .marco__cabecera {
   position: sticky;
   top: 0;
@@ -622,7 +628,7 @@ button {
 
 /* En pantallas estrechas el indicador muestra ícono y número; el texto
    completo está siempre en su etiqueta accesible y en la hoja de detalle. */
-@media (max-width: 24.99rem) {
+@media (max-width: 29.99rem) {
   .chip-envio__palabra {
     display: none;
   }
@@ -664,6 +670,7 @@ button {
 
 .identidad__codigo {
   view-transition-name: colmena-codigo;
+  white-space: nowrap;
   font-size: var(--texto-2xl);
   font-weight: var(--peso-cifra);
   letter-spacing: 0.02em;
@@ -672,6 +679,7 @@ button {
 }
 
 .identidad__detalle {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-end;

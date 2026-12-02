@@ -71,7 +71,8 @@ function Inicio() {
           : null;
         return {
           href: `${RUTA_TAREA[borrador.tipo]}?colmena=${colmena.id}${paso ? `&paso=${String(paso)}` : ''}`,
-          texto: `Continuar ${NOMBRE_TAREA[borrador.tipo]} de ${colmena.codigo}`,
+          texto: `Continuar ${NOMBRE_TAREA[borrador.tipo]} de`,
+          codigo: colmena.codigo,
           detalle: `${colmena.apiarioNombre}${paso ? ` · paso ${String(paso)} de ${String(TOTAL_PASOS)}` : ''} · guardado ${formatearFechaHora(borrador.actualizadoEn)}`,
         };
       })()
@@ -86,7 +87,9 @@ function Inicio() {
       accionFija={
         reanudar ? (
           <EnlaceCampo href={reanudar.href} className="boton boton--primario">
-            {reanudar.texto}
+            <span>
+              {reanudar.texto} <span className="sin-salto">{reanudar.codigo}</span>
+            </span>
             <IconoFlecha />
           </EnlaceCampo>
         ) : datos?.colmenas.length ? (
@@ -101,7 +104,9 @@ function Inicio() {
           {reanudar ? (
             <EnlaceCampo href={reanudar.href} className="tarjeta-enlace reanudar">
               <span className="tarjeta-enlace__cuerpo">
-                <span className="tarjeta-enlace__titulo">{reanudar.texto}</span>
+                <span className="tarjeta-enlace__titulo">
+                  {reanudar.texto} <span className="sin-salto">{reanudar.codigo}</span>
+                </span>
                 <span className="texto-suave">{reanudar.detalle}</span>
               </span>
               <IconoFlecha className="flecha" tamano={TAMANO_ICONO.l} />

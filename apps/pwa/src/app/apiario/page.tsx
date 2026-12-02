@@ -79,7 +79,7 @@ function Apiario() {
                 href={`/registro/diagnostico?colmena=${siguiente.id}`}
                 className="boton boton--primario"
               >
-                Inspeccionar {siguiente.codigo}
+                Inspeccionar <span className="sin-salto">{siguiente.codigo}</span>
                 <IconoFlecha />
               </EnlaceCampo>
             ) : null}

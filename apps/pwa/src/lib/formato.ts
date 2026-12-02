@@ -22,6 +22,19 @@ export function formatearFechaHora(valor: string | number | Date): string {
   return fechaHora.format(new Date(valor));
 }
 
+const fechaHoraCorta = new Intl.DateTimeFormat('es-CO', {
+  day: 'numeric',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: ZONA,
+});
+
+/** «1 dic, 10:11 p. m.»: para la franja de identidad, donde el espacio es poco. */
+export function formatearFechaHoraCorta(valor: string | number | Date): string {
+  return fechaHoraCorta.format(new Date(valor));
+}
+
 /** Solo el día de un instante, en la hora de Colombia. */
 export function formatearFecha(valor: string | number | Date): string {
   return soloFecha.format(new Date(valor));
