@@ -29,16 +29,27 @@ export function direccionEntre(desde: string, hacia: string): Direccion {
 }
 
 let direccionPendiente: Direccion | null = null;
+let limpiezaProgramada = false;
 let transicionCompartida = false;
 
 export function anotarDireccion(direccion: Direccion): void {
   direccionPendiente = direccion;
 }
 
-/** La consume la pantalla que llega; la siguiente vez vuelve a «lateral». */
+/**
+ * La consume la pantalla que llega. Se borra al terminar la tarea actual y no
+ * al leerla, para que dos lecturas del mismo montaje (React en modo estricto
+ * monta dos veces en desarrollo) vean la misma dirección.
+ */
 export function tomarDireccion(): Direccion {
   const d = direccionPendiente ?? 'lateral';
-  direccionPendiente = null;
+  if (direccionPendiente !== null && !limpiezaProgramada) {
+    limpiezaProgramada = true;
+    setTimeout(() => {
+      direccionPendiente = null;
+      limpiezaProgramada = false;
+    }, 0);
+  }
   return d;
 }
 

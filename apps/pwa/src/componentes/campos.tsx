@@ -2,7 +2,8 @@
 
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { formatearNumero } from '@/lib/formato';
-import { IconoCheck, IconoMicrofono, IconoTriangulo } from './iconos';
+import { vibrar } from '@/lib/hapticos';
+import { IconoCheck, IconoMicrofono, IconoTriangulo, TAMANO_ICONO } from './iconos';
 
 /**
  * Controles de captura en campo (guía, sección 4).
@@ -16,7 +17,7 @@ function MensajeError({ id, error }: { id: string; error: string | undefined }) 
   if (!error) return null;
   return (
     <p id={id} className="campo__error">
-      <IconoTriangulo tamano={20} />
+      <IconoTriangulo tamano={TAMANO_ICONO.s} />
       {error}
     </p>
   );
@@ -63,6 +64,11 @@ interface PropsGrupoOpciones<T extends string> {
   error?: string | undefined;
   ayuda?: string | undefined;
   dosColumnas?: boolean;
+  /**
+   * Ícono por opción (especificación §2: «etiquetadas con texto e ícono»). Con
+   * íconos, cada opción muestra el ícono arriba y el texto abajo.
+   */
+  iconos?: Partial<Record<T, ReactNode>>;
 }
 
 /**
@@ -79,6 +85,7 @@ export function GrupoOpciones<T extends string>({
   error,
   ayuda,
   dosColumnas,
+  iconos,
 }: PropsGrupoOpciones<T>) {
   const contenedor = useRef<HTMLDivElement>(null);
   const indiceEnfocable = Math.max(0, valor ? opciones.indexOf(valor) : 0);
@@ -95,6 +102,7 @@ export function GrupoOpciones<T extends string>({
     const siguiente = (indice + avance + opciones.length) % opciones.length;
     const opcion = opciones[siguiente];
     if (opcion === undefined) return;
+    vibrar();
     alCambiar(opcion);
     contenedor.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[siguiente]?.focus();
   };
@@ -116,13 +124,17 @@ export function GrupoOpciones<T extends string>({
             role="radio"
             aria-checked={valor === opcion}
             tabIndex={indice === indiceEnfocable ? 0 : -1}
-            className="opcion"
-            onClick={() => alCambiar(opcion)}
+            className={`opcion${iconos ? ' opcion--con-icono' : ''}`}
+            onClick={() => {
+              vibrar();
+              alCambiar(opcion);
+            }}
             onKeyDown={(e) => alTeclear(e, indice)}
           >
             <span className="opcion__marca">
-              <IconoCheck tamano={24} />
+              <IconoCheck tamano={TAMANO_ICONO.m} />
             </span>
+            {iconos?.[opcion] ? <span className="opcion__icono">{iconos[opcion]}</span> : null}
             {etiquetas[opcion]}
           </button>
         ))}
@@ -162,10 +174,13 @@ export function SeleccionMultiple({
             type="button"
             className="opcion"
             aria-pressed={valores.includes(opcion)}
-            onClick={() => alternar(opcion)}
+            onClick={() => {
+              vibrar();
+              alternar(opcion);
+            }}
           >
             <span className="opcion__marca">
-              <IconoCheck tamano={24} />
+              <IconoCheck tamano={TAMANO_ICONO.m} />
             </span>
             {opcion}
           </button>
@@ -221,6 +236,8 @@ function BotonRepetible({
       onPointerDown={() => {
         repitio.current = false;
         detener();
+        // Una vibración por pulsación, no una por repetición.
+        vibrar();
         espera.current = window.setTimeout(() => {
           repitio.current = true;
           repeticion.current = window.setInterval(() => accion.current(), 110);
@@ -332,8 +349,7 @@ export function Pulsador({
             </label>
             <input
               id={`${id}-texto`}
-              className="entrada"
-              style={{ flex: 1 }}
+              className="entrada crece"
               inputMode="decimal"
               autoComplete="off"
               value={texto}
@@ -447,7 +463,7 @@ export function OpcionSugerida({
             }}
           >
             <span className="opcion__marca">
-              <IconoCheck tamano={24} />
+              <IconoCheck tamano={TAMANO_ICONO.m} />
             </span>
             {opcion}
           </button>
@@ -463,7 +479,7 @@ export function OpcionSugerida({
           }}
         >
           <span className="opcion__marca">
-            <IconoCheck tamano={24} />
+            <IconoCheck tamano={TAMANO_ICONO.m} />
           </span>
           Otro
         </button>

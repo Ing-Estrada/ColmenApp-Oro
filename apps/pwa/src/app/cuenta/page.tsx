@@ -1,17 +1,19 @@
 'use client';
 
+import { CerrarSesion, Ajustes } from '@/componentes/ajustes';
 import { MiCuenta } from '@/componentes/cuenta';
-import { Encabezado } from '@/componentes/encabezado';
+import { MarcoCampo } from '@/componentes/marco-campo';
 import { Protegida } from '@/componentes/protegida';
 
-/** «Mi cuenta» del registrador. El administrador tiene la suya dentro del panel. */
+/** Sección «Cuenta» de campo: datos, contraseña, ajustes del teléfono y salida. */
 export default function PaginaCuenta() {
   return (
     <Protegida rol="REGISTRADOR">
-      <Encabezado titulo="Mi cuenta" volverA="/" />
-      <main id="contenido" className="contenido">
+      <MarcoCampo titulo="Cuenta" migas={[{ etiqueta: 'Cuenta' }]} navegacion>
         <MiCuenta />
-      </main>
+        <Ajustes />
+        <CerrarSesion />
+      </MarcoCampo>
     </Protegida>
   );
 }

@@ -1,6 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Coordenadas, Enmienda, RegistroCampo } from '@colmenapp/shared';
-import type { ValoresInspeccion } from './inspeccion';
+import type { Coordenadas, Enmienda, RegistroCampo, TipoRegistro } from '@colmenapp/shared';
 import { nuevoUuid } from './uuid';
 
 /**
@@ -78,19 +77,22 @@ export interface TareaLocal {
 }
 
 /**
- * Inspección a medio hacer (docs/12, sección 4). Se guarda en cada paso: un
- * teléfono que se bloquea, una llamada o un cierre de la aplicación no
- * cuestan las respuestas ya dadas. Al completarse se convierte en un registro
- * de la cola y el borrador desaparece, en la misma transacción.
+ * Registro a medio hacer (docs/12, sección 4): la inspección por pasos, la
+ * cosecha o la sanidad. Se guarda mientras se captura: un teléfono que se
+ * bloquea, una llamada o un cierre de la aplicación no cuestan lo ya
+ * capturado. Al completarse se convierte en un registro de la cola y el
+ * borrador desaparece, en la misma transacción. Hay a lo sumo uno por colmena
+ * y tipo.
  */
-export interface BorradorInspeccion {
+export interface BorradorRegistro {
   /** Será el `idCliente` del registro: la idempotencia empieza en el borrador. */
   id: string;
   colmenaId: string;
-  tipo: 'DIAGNOSTICO';
-  /** Último paso visitado, para reanudar donde se dejó. */
+  tipo: TipoRegistro;
+  /** Último paso visitado de la inspección, para reanudar donde se dejó. */
   paso: number;
-  valores: ValoresInspeccion;
+  /** Campos capturados hasta ahora; cada formulario conoce su forma. */
+  valores: Record<string, unknown>;
   coordenadas: Coordenadas | null;
   /** Inicio de la visita: será la fecha del evento. */
   iniciadoEn: string;
@@ -114,7 +116,7 @@ class BaseDatosColmenApp extends Dexie {
   apiarios!: EntityTable<ApiarioLocal, 'id'>;
   tareas!: EntityTable<TareaLocal, 'id'>;
   metadatos!: EntityTable<MetadatoSincronizacion, 'clave'>;
-  borradores!: EntityTable<BorradorInspeccion, 'id'>;
+  borradores!: EntityTable<BorradorRegistro, 'id'>;
 
   constructor() {
     super('colmenapp-oro');

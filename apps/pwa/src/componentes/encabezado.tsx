@@ -1,141 +1,17 @@
 'use client';
 
-import { useLiveQuery } from 'dexie-react-hooks';
-import Link from 'next/link';
-import { type ReactNode, useEffect, useState } from 'react';
-import { contarCola } from '@/lib/bd-local';
-import { useSesion } from '@/lib/sesion';
-import {
-  IconoAtras,
-  IconoCheck,
-  IconoPunto,
-  IconoSinRed,
-  IconoSol,
-  IconoTriangulo,
-  MarcaHex,
-} from './iconos';
+import { type ReactNode, useEffect } from 'react';
+import { MarcaHex } from './iconos';
 
-const CLAVE_CONTRASTE = 'colmenapp:contraste';
-
-export function useEnLinea(): boolean {
-  const [enLinea, setEnLinea] = useState(true);
-  useEffect(() => {
-    const actualizar = () => setEnLinea(navigator.onLine);
-    actualizar();
-    window.addEventListener('online', actualizar);
-    window.addEventListener('offline', actualizar);
-    return () => {
-      window.removeEventListener('online', actualizar);
-      window.removeEventListener('offline', actualizar);
-    };
-  }, []);
-  return enLinea;
-}
+/** Se conserva aquí por compatibilidad; vive en `lib/conexion.ts`. */
+export { useEnLinea } from '@/lib/conexion';
 
 /**
- * Conmutador persistente de alto contraste (guía, sección 6). Es una
- * herramienta de trabajo para el sol de media mañana, no un ajuste escondido.
+ * Encabezado del panel del administrador (escritorio). La interfaz de campo
+ * usa `MarcoCampo`, con migas, identidad de la colmena y estado de envío.
+ * El tema se elige en «Mi cuenta › Ajustes» en ambos casos.
  */
-function ConmutadorContraste() {
-  const [alto, setAlto] = useState(false);
-
-  useEffect(() => {
-    setAlto(document.documentElement.dataset['contraste'] === 'alto');
-  }, []);
-
-  const alternar = () => {
-    const nuevo = !alto;
-    setAlto(nuevo);
-    if (nuevo) document.documentElement.dataset['contraste'] = 'alto';
-    else delete document.documentElement.dataset['contraste'];
-    try {
-      localStorage.setItem(CLAVE_CONTRASTE, nuevo ? 'alto' : 'normal');
-    } catch {
-      // Almacenamiento bloqueado: el modo dura lo que dure la página.
-    }
-  };
-
-  return (
-    <button
-      type="button"
-      className="boton-icono"
-      aria-pressed={alto}
-      onClick={alternar}
-      title="Alto contraste para trabajar al sol"
-    >
-      <IconoSol />
-      <span className="solo-lectores">Alto contraste</span>
-    </button>
-  );
-}
-
-/** Resumen de la cola local, visible en todas las pantallas de campo. */
-function IndicadorSincronizacion() {
-  const enLinea = useEnLinea();
-  // Registros y correcciones: ambos viajan en la misma cola.
-  const conteo = useLiveQuery(contarCola, []);
-
-  if (!conteo) return null;
-
-  let contenido;
-  let clase = 'indicador-sinc';
-  if (conteo.revision > 0) {
-    clase += ' indicador-sinc--revision';
-    contenido = (
-      <>
-        <IconoTriangulo tamano={20} /> {conteo.revision} por revisar
-      </>
-    );
-  } else if (conteo.porEnviar > 0) {
-    contenido = (
-      <>
-        <IconoPunto tamano={20} /> {conteo.porEnviar} por enviar
-      </>
-    );
-  } else {
-    contenido = (
-      <>
-        <IconoCheck tamano={20} /> Al día
-      </>
-    );
-  }
-
-  return (
-    <>
-      {!enLinea ? (
-        <span className="boton-icono" title="Sin conexión: los registros se guardan en el dispositivo">
-          <IconoSinRed />
-          <span className="solo-lectores">Sin conexión</span>
-        </span>
-      ) : null}
-      <Link href="/sincronizacion" className={clase}>
-        {contenido}
-      </Link>
-      {/* Región activa: anuncia los cambios de estado sin mover el foco (WCAG 4.1.3). */}
-      <span className="solo-lectores" role="status" aria-live="polite">
-        {conteo.revision > 0
-          ? `${String(conteo.revision)} registros requieren revisión`
-          : conteo.porEnviar > 0
-            ? `${String(conteo.porEnviar)} registros guardados en el dispositivo, por enviar`
-            : 'Todos los registros están sincronizados'}
-        {enLinea ? '' : '. Sin conexión'}
-      </span>
-    </>
-  );
-}
-
-export function Encabezado({
-  titulo,
-  volverA,
-  acciones,
-}: {
-  titulo: string;
-  volverA?: string;
-  /** Controles adicionales a la derecha del título (la cuenta, en el panel). */
-  acciones?: ReactNode;
-}) {
-  const { usuario } = useSesion();
-
+export function Encabezado({ titulo, acciones }: { titulo: string; acciones?: ReactNode }) {
   // Título de la pestaña por pantalla (WCAG 2.4.2).
   useEffect(() => {
     document.title = titulo === 'ColmenApp Oro' ? titulo : `${titulo} · ColmenApp Oro`;
@@ -144,19 +20,11 @@ export function Encabezado({
   return (
     <header className="encabezado">
       <div className="encabezado__barra">
-        {volverA ? (
-          <Link href={volverA} className="boton-icono" aria-label="Volver">
-            <IconoAtras tamano={32} />
-          </Link>
-        ) : (
-          <MarcaHex />
-        )}
+        <MarcaHex />
         <h1 className="encabezado__titulo">
           <span>{titulo}</span>
         </h1>
-        {usuario?.rol === 'REGISTRADOR' ? <IndicadorSincronizacion /> : null}
         {acciones}
-        <ConmutadorContraste />
       </div>
     </header>
   );

@@ -4,7 +4,7 @@ import { ETIQUETAS, esquemaCambiarContrasena } from '@colmenapp/shared';
 import { type FormEvent, useState } from 'react';
 import { ErrorApi, cambiarContrasenaApi, erroresPorCampo } from '@/lib/api';
 import { useSesion } from '@/lib/sesion';
-import { useEnLinea } from './encabezado';
+import { useEnLinea } from '@/lib/conexion';
 import { Aviso } from './estado';
 
 type Campo = 'contrasenaActual' | 'contrasenaNueva' | 'confirmacion';
@@ -120,8 +120,8 @@ export function MiCuenta() {
   if (!usuario) return null;
 
   return (
-    <div className="pila" style={{ gap: 24, maxWidth: 560 }}>
-      <section className="tarjeta pila" aria-labelledby="titulo-datos" style={{ gap: 6 }}>
+    <div className="pila pila--amplia contenido-estrecho">
+      <section className="tarjeta pila pila--compacta" aria-labelledby="titulo-datos">
         <h2 id="titulo-datos">Sus datos</h2>
         <p>
           <strong>{usuario.nombreCompleto}</strong>
