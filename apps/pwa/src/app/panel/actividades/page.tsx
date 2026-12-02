@@ -169,11 +169,10 @@ export default function PaginaActividades() {
           <label htmlFor="tarea-descripcion">Descripción</label>
           <textarea
             id="tarea-descripcion"
-            className="entrada"
+            className="entrada entrada--corta"
             value={descripcion}
             maxLength={500}
             onChange={(e) => setDescripcion(e.target.value)}
-            style={{ minHeight: 80 }}
           />
         </div>
         <div className="atajos" role="group" aria-label="Descripciones frecuentes">
@@ -203,13 +202,12 @@ export default function PaginaActividades() {
         </div>
       ) : null}
 
-      <div className="fila" style={{ justifyContent: 'space-between' }}>
+      <div className="fila fila--extremos">
         <h2>Actividades</h2>
         <label className="fila">
           Mostrar
           <select
-            className="entrada"
-            style={{ width: 'auto' }}
+            className="entrada ancho-auto"
             value={estado}
             onChange={(e) => setEstado(e.target.value as EstadoTarea | '')}
           >
@@ -245,7 +243,7 @@ export default function PaginaActividades() {
                 const vencida = t.estado === 'PENDIENTE' && diasDesde(t.fechaObjetivo) > 0;
                 return (
                   <tr key={t.id}>
-                    <td style={{ whiteSpace: 'nowrap' }}>
+                    <td className="sin-salto">
                       {formatearDia(t.fechaObjetivo)}
                       {vencida ? (
                         <div className="estado estado--revision">Vencida</div>

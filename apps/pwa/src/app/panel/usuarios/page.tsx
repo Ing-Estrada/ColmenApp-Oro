@@ -152,8 +152,8 @@ function FormularioUsuario({
         />
       </div>
       {existente ? null : (
-        <div className="fila" style={{ alignItems: 'end', flexWrap: 'wrap' }}>
-          <div style={{ flex: '1 1 280px' }}>
+        <div className="fila fila--al-pie">
+          <div className="crece">
             <EntradaTexto
               id="usuario-contrasena"
               etiqueta="Contraseña inicial"
@@ -320,7 +320,7 @@ export default function PaginaUsuarios() {
 
   return (
     <main id="contenido" className="contenido">
-      <div className="fila" style={{ justifyContent: 'space-between' }}>
+      <div className="fila fila--extremos">
         <h2>Usuarios</h2>
         <button type="button" className="boton" onClick={() => setEditando('nuevo')}>
           Nuevo usuario
@@ -354,7 +354,7 @@ export default function PaginaUsuarios() {
       {confirmar ? (
         <Aviso tipo="advertencia" titulo="¿Confirma?">
           <p>{textoConfirmacion}</p>
-          <div className="fila" style={{ marginTop: 8 }}>
+          <div className="fila aviso__acciones">
             <button
               type="button"
               className={`boton ${confirmar.accion === 'desactivar' && confirmar.usuario.activo ? 'boton--peligro' : 'boton--primario'}`}
@@ -389,7 +389,7 @@ export default function PaginaUsuarios() {
               const soyYo = u.id === yo?.id;
               return (
                 <tr key={u.id}>
-                  <td style={{ fontWeight: 700 }}>
+                  <td className="texto-fuerte">
                     {u.nombreCompleto}
                     {soyYo ? <span className="texto-suave"> (usted)</span> : null}
                   </td>
@@ -397,11 +397,11 @@ export default function PaginaUsuarios() {
                   <td>{ETIQUETAS.rol[u.rol]}</td>
                   <td>{u.telefono ?? ''}</td>
                   <td>{u.activo ? 'Activo' : 'Desactivado'}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                  <td className="sin-salto">
                     {u.ultimoAccesoEn ? formatearFechaHora(u.ultimoAccesoEn) : 'Nunca'}
                   </td>
                   <td>
-                    <div className="fila" style={{ flexWrap: 'wrap', gap: 8 }}>
+                    <div className="fila fila--compacta">
                       <button type="button" className="boton" onClick={() => setEditando(u)}>
                         Editar<span className="solo-lectores"> a {u.nombreCompleto}</span>
                       </button>

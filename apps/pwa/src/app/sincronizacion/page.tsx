@@ -3,27 +3,41 @@
 import { ETIQUETAS, ETIQUETAS_CAMPO } from '@colmenapp/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { type ReactNode, useEffect, useState } from 'react';
-import { Encabezado, useEnLinea } from '@/componentes/encabezado';
-import { Aviso, IndicadorEstado, PantallaCarga } from '@/componentes/estado';
-import { IconoSincronizar } from '@/componentes/iconos';
+import { Esqueleto } from '@/componentes/esqueleto';
+import { Aviso, EstadoVacio, IndicadorEstado } from '@/componentes/estado';
+import { IconoCheck, IconoSincronizar, TAMANO_ICONO } from '@/componentes/iconos';
+import { MarcoCampo } from '@/componentes/marco-campo';
 import { Protegida } from '@/componentes/protegida';
 import { obtenerTokenAcceso } from '@/lib/api';
 import { type EnmiendaLocal, type RegistroLocal, bdLocal } from '@/lib/bd-local';
 import { descargarCatalogo } from '@/lib/catalogo';
-import { sincronizar } from '@/lib/cola-sincronizacion';
+import { enviarAhora } from '@/lib/cola-sincronizacion';
+import { useEnLinea } from '@/lib/conexion';
 import { detallesDeRegistro, formatearFechaHora } from '@/lib/formato';
+import { VIBRACION, vibrar } from '@/lib/hapticos';
 
-function Elemento({ registro, accion }: { registro: RegistroLocal; accion?: ReactNode }) {
+function ElementoRegistro({
+  registro,
+  codigo,
+  accion,
+}: {
+  registro: RegistroLocal;
+  codigo: string | undefined;
+  accion?: ReactNode;
+}) {
   return (
-    <li className="tarjeta pila" style={{ gap: 6 }}>
-      <div className="fila" style={{ justifyContent: 'space-between' }}>
-        <strong>{ETIQUETAS.tipoRegistro[registro.datos.tipo]}</strong>
+    <li className="tarjeta pila pila--compacta">
+      <div className="fila fila--extremos">
+        <strong>
+          {ETIQUETAS.tipoRegistro[registro.datos.tipo]}
+          {codigo ? ` · ${codigo}` : ''}
+        </strong>
         <span className="texto-suave">{formatearFechaHora(registro.datos.fechaEvento)}</span>
       </div>
       <p className="texto-suave">{detallesDeRegistro(registro.datos).slice(0, 2).join(' · ')}</p>
       <IndicadorEstado estado={registro.estado} />
       {registro.mensajeError && registro.estado === 'REQUIERE_REVISION' ? (
-        <p className="campo__error">{registro.mensajeError}</p>
+        <p className="campo__error">Por qué: {registro.mensajeError}</p>
       ) : null}
       {accion}
     </li>
@@ -36,8 +50,8 @@ function ElementoCorreccion({ enmienda, accion }: { enmienda: EnmiendaLocal; acc
     .map((c) => ETIQUETAS_CAMPO[c] ?? c)
     .join(', ');
   return (
-    <li className="tarjeta pila" style={{ gap: 6 }}>
-      <div className="fila" style={{ justifyContent: 'space-between' }}>
+    <li className="tarjeta pila pila--compacta">
+      <div className="fila fila--extremos">
         <strong>Corrección</strong>
         <span className="texto-suave">{formatearFechaHora(enmienda.datos.capturadoEn)}</span>
       </div>
@@ -46,7 +60,7 @@ function ElementoCorreccion({ enmienda, accion }: { enmienda: EnmiendaLocal; acc
       </p>
       <IndicadorEstado estado={enmienda.estado} />
       {enmienda.mensajeError && enmienda.estado === 'REQUIERE_REVISION' ? (
-        <p className="campo__error">{enmienda.mensajeError}</p>
+        <p className="campo__error">Por qué: {enmienda.mensajeError}</p>
       ) : null}
       {accion}
     </li>
@@ -54,9 +68,14 @@ function ElementoCorreccion({ enmienda, accion }: { enmienda: EnmiendaLocal; acc
 }
 
 /**
- * Estado de la cola local (docs/05). Muestra lo que falta por enviar y lo que
- * el servidor rechazó. No existe opción de borrar: nada se descarta en
- * silencio, y un registro de campo cuesta un desplazamiento al apiario.
+ * «Envíos»: la cola local observable (docs/05). Muestra lo que falta por
+ * enviar y lo que el servidor rechazó. No hay opción de borrar: nada se
+ * descarta en silencio, y un registro de campo cuesta un viaje al apiario.
+ *
+ * Es también el equivalente a la «pantalla de conflicto» de la especificación:
+ * como los registros son inmutables no hay dos versiones que comparar, pero un
+ * registro rechazado muestra su dato local, la causa en lenguaje claro y una
+ * decisión explícita (reintentar o dejarlo guardado en el teléfono).
  */
 function Sincronizacion() {
   const enLinea = useEnLinea();
@@ -71,60 +90,27 @@ function Sincronizacion() {
   }, []);
 
   const datos = useLiveQuery(async () => {
-    const [registros, enmiendas, ultima] = await Promise.all([
+    const [registros, enmiendas, colmenas, ultima] = await Promise.all([
       bdLocal.registros.orderBy('creadoEn').reverse().toArray(),
       bdLocal.enmiendas.orderBy('creadoEn').reverse().toArray(),
+      bdLocal.colmenas.toArray(),
       bdLocal.metadatos.get('ultimaDescargaCatalogo'),
     ]);
-    return { registros, enmiendas, ultima: ultima?.valor ?? null };
+    const codigos = new Map(colmenas.map((c) => [c.id, c.codigo]));
+    return { registros, enmiendas, codigos, ultima: ultima?.valor ?? null };
   }, []);
 
-  if (!datos) return <PantallaCarga />;
-
-  const porEnviar = datos.registros.filter((r) => r.estado === 'PENDIENTE' || r.estado === 'ENVIANDO');
-  const revision = datos.registros.filter((r) => r.estado === 'REQUIERE_REVISION');
-  const sincronizados = datos.registros.filter((r) => r.estado === 'SINCRONIZADO');
-  const correccionesPorEnviar = datos.enmiendas.filter(
-    (e) => e.estado === 'PENDIENTE' || e.estado === 'ENVIANDO',
-  );
-  const correccionesRevision = datos.enmiendas.filter((e) => e.estado === 'REQUIERE_REVISION');
-
-  const enviarAhora = async () => {
+  const enviar = async () => {
     setOcupado(true);
     setMensaje(null);
-    // Los pendientes en espera de reintento se adelantan: el usuario pidió enviar ya.
-    await bdLocal.registros
-      .where('estado')
-      .equals('PENDIENTE')
-      .modify((r) => {
-        r.reintentarEn = Date.now();
-      });
-    await bdLocal.enmiendas
-      .where('estado')
-      .equals('PENDIENTE')
-      .modify((e) => {
-        e.reintentarEn = Date.now();
-      });
-
-    let enviados = 0;
-    let rechazados = 0;
-    let fallo = false;
-    // Cada llamada envía un lote; se repite hasta vaciar la cola o fallar la red.
-    for (let vuelta = 0; vuelta < 20; vuelta += 1) {
-      const r = await sincronizar(obtenerTokenAcceso);
-      enviados += r.aceptados + r.duplicados;
-      rechazados += r.rechazados;
-      if (r.fallidosPorRed > 0) fallo = true;
-      if (r.intentados === 0 || r.fallidosPorRed > 0) break;
-    }
+    const r = await enviarAhora(obtenerTokenAcceso);
     setOcupado(false);
-
-    if (fallo) {
+    if (r.fallo) {
       setMensaje({
         tipo: 'error',
-        texto: 'No se pudo conectar con el servidor. Los registros siguen a salvo en el dispositivo.',
+        texto: 'No se pudo conectar con el servidor. Los registros siguen a salvo en el teléfono.',
       });
-    } else if (enviados === 0 && rechazados === 0) {
+    } else if (r.enviados === 0 && r.rechazados === 0) {
       setMensaje({
         tipo: 'info',
         texto: navigator.onLine
@@ -132,9 +118,10 @@ function Sincronizacion() {
           : 'Sin conexión. Se enviarán solos cuando haya señal.',
       });
     } else {
+      vibrar(VIBRACION.guardado);
       setMensaje({
-        tipo: rechazados ? 'error' : 'exito',
-        texto: `${String(enviados)} enviados${rechazados ? `, ${String(rechazados)} requieren revisión` : ''}.`,
+        tipo: r.rechazados ? 'error' : 'exito',
+        texto: `${String(r.enviados)} enviados${r.rechazados ? `, ${String(r.rechazados)} requieren revisión` : ''}.`,
       });
     }
   };
@@ -153,59 +140,33 @@ function Sincronizacion() {
   };
 
   const reintentar = (idCliente: string) =>
-    bdLocal.registros.update(idCliente, {
-      estado: 'PENDIENTE',
-      intentos: 0,
-      reintentarEn: Date.now(),
-    });
+    bdLocal.registros.update(idCliente, { estado: 'PENDIENTE', intentos: 0, reintentarEn: Date.now() });
 
   const reintentarCorreccion = (idCliente: string) =>
-    bdLocal.enmiendas.update(idCliente, {
-      estado: 'PENDIENTE',
-      intentos: 0,
-      reintentarEn: Date.now(),
-    });
+    bdLocal.enmiendas.update(idCliente, { estado: 'PENDIENTE', intentos: 0, reintentarEn: Date.now() });
+
+  const porEnviar = datos?.registros.filter((r) => r.estado === 'PENDIENTE' || r.estado === 'ENVIANDO') ?? [];
+  const revision = datos?.registros.filter((r) => r.estado === 'REQUIERE_REVISION') ?? [];
+  const sincronizados = datos?.registros.filter((r) => r.estado === 'SINCRONIZADO') ?? [];
+  const correccionesPorEnviar =
+    datos?.enmiendas.filter((e) => e.estado === 'PENDIENTE' || e.estado === 'ENVIANDO') ?? [];
+  const correccionesRevision = datos?.enmiendas.filter((e) => e.estado === 'REQUIERE_REVISION') ?? [];
+  const totalPendientes = porEnviar.length + correccionesPorEnviar.length;
+  const totalRevision = revision.length + correccionesRevision.length;
 
   return (
-    <>
-      <Encabezado titulo="Estado de envío" volverA="/" />
-      <main id="contenido" className="contenido">
-        <div className="resumen-cifras">
-          <div className="cifra">
-            <div className="cifra__valor">{porEnviar.length + correccionesPorEnviar.length}</div>
-            <IndicadorEstado estado="PENDIENTE" />
-          </div>
-          <div className="cifra">
-            <div className="cifra__valor">{revision.length + correccionesRevision.length}</div>
-            <IndicadorEstado estado="REQUIERE_REVISION" />
-          </div>
-          <div className="cifra">
-            <div className="cifra__valor">{sincronizados.length}</div>
-            <IndicadorEstado estado="SINCRONIZADO" />
-          </div>
-        </div>
-
-        {!enLinea ? (
-          <Aviso tipo="info" titulo="Sin conexión">
-            <p>Puede seguir registrando. Todo se enviará solo cuando vuelva la señal.</p>
-          </Aviso>
-        ) : null}
-
-        {persistente === false ? (
-          <Aviso tipo="advertencia" titulo="Almacenamiento no protegido">
-            <p>
-              El navegador podría borrar datos si se queda sin espacio. Instale la aplicación en la
-              pantalla de inicio para protegerlos, y sincronice a diario.
-            </p>
-          </Aviso>
-        ) : null}
-
-        <div className="botonera">
+    <MarcoCampo
+      titulo="Envíos"
+      migas={[{ etiqueta: 'Envíos' }]}
+      navegacion
+      listo={datos !== undefined}
+      accionFija={
+        <div className="barra-accion__fila barra-accion__fila--pares">
           <button
             type="button"
             className="boton boton--primario"
-            onClick={() => void enviarAhora()}
-            disabled={ocupado || !enLinea}
+            onClick={() => void enviar()}
+            disabled={ocupado || !enLinea || totalPendientes + totalRevision === 0}
           >
             <IconoSincronizar />
             {ocupado ? 'Enviando…' : 'Enviar ahora'}
@@ -216,81 +177,114 @@ function Sincronizacion() {
             onClick={() => void actualizarCatalogo()}
             disabled={ocupado || !enLinea}
           >
-            Actualizar catálogo
+            Catálogo
           </button>
         </div>
-
-        {mensaje ? (
-          <div role="status">
-            <Aviso tipo={mensaje.tipo}>
-              <p>{mensaje.texto}</p>
-            </Aviso>
+      }
+    >
+      {!datos ? (
+        <Esqueleto forma="lista" />
+      ) : (
+        <>
+          <div className="resumen-cifras" aria-live="polite">
+            <div className="cifra">
+              <div className="cifra__valor">{totalPendientes}</div>
+              <IndicadorEstado estado="PENDIENTE" />
+            </div>
+            <div className="cifra">
+              <div className="cifra__valor">{totalRevision}</div>
+              <IndicadorEstado estado="REQUIERE_REVISION" />
+            </div>
+            <div className="cifra">
+              <div className="cifra__valor">{sincronizados.length}</div>
+              <IndicadorEstado estado="SINCRONIZADO" />
+            </div>
           </div>
-        ) : null}
 
-        {revision.length + correccionesRevision.length > 0 ? (
-          <section className="pila" aria-labelledby="titulo-revision">
-            <h2 id="titulo-revision">Requieren revisión</h2>
-            <p className="texto-suave">
-              El servidor no aceptó estos registros. Siguen guardados aquí; avise al administrador
-              o reintente si el problema ya se resolvió.
-            </p>
-            <ul className="lista-sin-estilo">
-              {revision.map((r) => (
-                <Elemento
-                  key={r.idCliente}
-                  registro={r}
-                  accion={
-                    <button type="button" className="boton" onClick={() => void reintentar(r.idCliente)}>
-                      Reintentar envío
-                    </button>
-                  }
-                />
-              ))}
-              {correccionesRevision.map((e) => (
-                <ElementoCorreccion
-                  key={e.idCliente}
-                  enmienda={e}
-                  accion={
-                    <button
-                      type="button"
-                      className="boton"
-                      onClick={() => void reintentarCorreccion(e.idCliente)}
-                    >
-                      Reintentar envío
-                    </button>
-                  }
-                />
-              ))}
-            </ul>
+          {persistente === false ? (
+            <Aviso tipo="advertencia" titulo="Almacenamiento no protegido">
+              <p>
+                El navegador podría borrar datos si se queda sin espacio. Instale la aplicación en la
+                pantalla de inicio para protegerlos, y envíe a diario.
+              </p>
+            </Aviso>
+          ) : null}
+
+          {mensaje ? (
+            <div role="status">
+              <Aviso tipo={mensaje.tipo}>
+                <p>{mensaje.texto}</p>
+              </Aviso>
+            </div>
+          ) : null}
+
+          {totalRevision > 0 ? (
+            <section className="pila" aria-labelledby="titulo-revision">
+              <h2 id="titulo-revision">Requieren revisión</h2>
+              <p className="texto-suave">
+                El servidor no aceptó estos registros. Siguen guardados aquí y no se borran: lea la
+                causa, y reintente cuando el problema se haya resuelto o avise al administrador.
+              </p>
+              <ul className="lista-sin-estilo">
+                {revision.map((r) => (
+                  <ElementoRegistro
+                    key={r.idCliente}
+                    registro={r}
+                    codigo={datos.codigos.get(r.datos.colmenaId)}
+                    accion={
+                      <button type="button" className="boton" onClick={() => void reintentar(r.idCliente)}>
+                        Reintentar el envío
+                      </button>
+                    }
+                  />
+                ))}
+                {correccionesRevision.map((e) => (
+                  <ElementoCorreccion
+                    key={e.idCliente}
+                    enmienda={e}
+                    accion={
+                      <button
+                        type="button"
+                        className="boton"
+                        onClick={() => void reintentarCorreccion(e.idCliente)}
+                      >
+                        Reintentar el envío
+                      </button>
+                    }
+                  />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <section className="pila" aria-labelledby="titulo-pendientes">
+            <h2 id="titulo-pendientes">Por enviar</h2>
+            {totalPendientes === 0 ? (
+              <EstadoVacio icono={<IconoCheck tamano={TAMANO_ICONO.xl} />} titulo="No hay registros pendientes">
+                <p>Todo lo guardado en este teléfono ya llegó al servidor.</p>
+              </EstadoVacio>
+            ) : (
+              <ul className="lista-sin-estilo">
+                {porEnviar.map((r) => (
+                  <ElementoRegistro key={r.idCliente} registro={r} codigo={datos.codigos.get(r.datos.colmenaId)} />
+                ))}
+                {correccionesPorEnviar.map((e) => (
+                  <ElementoCorreccion key={e.idCliente} enmienda={e} />
+                ))}
+              </ul>
+            )}
           </section>
-        ) : null}
 
-        <section className="pila" aria-labelledby="titulo-pendientes">
-          <h2 id="titulo-pendientes">Por enviar</h2>
-          {porEnviar.length + correccionesPorEnviar.length === 0 ? (
-            <p className="texto-suave">No hay registros pendientes.</p>
-          ) : (
-            <ul className="lista-sin-estilo">
-              {porEnviar.map((r) => (
-                <Elemento key={r.idCliente} registro={r} />
-              ))}
-              {correccionesPorEnviar.map((e) => (
-                <ElementoCorreccion key={e.idCliente} enmienda={e} />
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <p className="texto-suave">
-          {datos.ultima
-            ? `Catálogo actualizado: ${formatearFechaHora(datos.ultima)}`
-            : 'El catálogo aún no se ha descargado.'}
-          <br />
-          Los registros enviados se conservan 90 días en el dispositivo.
-        </p>
-      </main>
-    </>
+          <p className="texto-suave">
+            {datos.ultima
+              ? `Catálogo actualizado: ${formatearFechaHora(datos.ultima)}`
+              : 'El catálogo aún no se ha descargado.'}
+            <br />
+            Los registros enviados se conservan 90 días en el teléfono.
+          </p>
+        </>
+      )}
+    </MarcoCampo>
   );
 }
 

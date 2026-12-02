@@ -1,150 +1,189 @@
 'use client';
 
 import { useLiveQuery } from 'dexie-react-hooks';
-import Link from 'next/link';
 import { useState } from 'react';
-import { Encabezado } from '@/componentes/encabezado';
-import { Aviso, PantallaCarga } from '@/componentes/estado';
-import { IconoFlecha, IconoPortapapeles, IconoSalir, IconoSincronizar } from '@/componentes/iconos';
+import { BuscarColmena } from '@/componentes/buscar-colmena';
+import { EnlaceCampo } from '@/componentes/enlace-campo';
+import { Esqueleto } from '@/componentes/esqueleto';
+import { Aviso, EstadoVacio } from '@/componentes/estado';
+import { IconoColmena, IconoFlecha, IconoPortapapeles, TAMANO_ICONO } from '@/componentes/iconos';
+import { MarcoCampo } from '@/componentes/marco-campo';
 import { Protegida } from '@/componentes/protegida';
-import { bdLocal, contarCola } from '@/lib/bd-local';
-import { DIAS_CADUCIDAD_CATALOGO } from '@/lib/catalogo';
+import { bdLocal } from '@/lib/bd-local';
+import { NOMBRE_TAREA, RUTA_TAREA, borradorReciente, tieneDatos } from '@/lib/borradores';
+import { DIAS_CADUCIDAD_CATALOGO, descargarCatalogo } from '@/lib/catalogo';
+import { useEnLinea } from '@/lib/conexion';
 import { formatearFechaHora } from '@/lib/formato';
+import { TOTAL_PASOS, primerPasoPendiente, type ValoresInspeccion } from '@/lib/inspeccion';
 import { useSesion } from '@/lib/sesion';
 
+/**
+ * Inicio de campo (sección «Apiarios»). Si hay un registro a medio hacer, lo
+ * primero es ofrecer continuarlo (especificación §1, «reanudación
+ * explícita»), arriba y fijo en el pie, antes que cualquier otra acción.
+ */
 function Inicio() {
-  const { usuario, cerrarSesion } = useSesion();
-  const [confirmarSalida, setConfirmarSalida] = useState(false);
+  const { usuario } = useSesion();
+  const enLinea = useEnLinea();
+  const [descargando, setDescargando] = useState(false);
+  const [errorCatalogo, setErrorCatalogo] = useState<string | null>(null);
 
   const datos = useLiveQuery(async () => {
-    const [apiarios, colmenas, tareas, ultima, cola] = await Promise.all([
+    const [apiarios, colmenas, tareas, ultima, borrador] = await Promise.all([
       bdLocal.apiarios.orderBy('nombre').toArray(),
       bdLocal.colmenas.toArray(),
       bdLocal.tareas.toArray(),
       bdLocal.metadatos.get('ultimaDescargaCatalogo'),
-      contarCola(),
+      borradorReciente(),
     ]);
+    const colmenaBorrador = borrador ? await bdLocal.colmenas.get(borrador.colmenaId) : undefined;
     return {
       apiarios,
       colmenas,
       tareas,
       ultima: ultima?.valor ?? null,
-      porEnviar: cola.porEnviar + cola.revision,
+      borrador: borrador && colmenaBorrador && tieneDatos(borrador.valores) ? { borrador, colmena: colmenaBorrador } : null,
     };
   }, []);
 
-  if (!datos) return <PantallaCarga />;
+  const actualizar = async () => {
+    setDescargando(true);
+    setErrorCatalogo(null);
+    try {
+      await descargarCatalogo();
+    } catch {
+      setErrorCatalogo('No se pudo descargar el catálogo. Revise la señal e intente de nuevo.');
+    } finally {
+      setDescargando(false);
+    }
+  };
 
-  const diasCatalogo = datos.ultima
+  const diasCatalogo = datos?.ultima
     ? (Date.now() - new Date(datos.ultima).getTime()) / 86_400_000
     : null;
 
+  const reanudar = datos?.borrador
+    ? (() => {
+        const { borrador, colmena } = datos.borrador;
+        const esInspeccion = borrador.tipo === 'DIAGNOSTICO';
+        const paso = esInspeccion
+          ? primerPasoPendiente(borrador.valores as ValoresInspeccion)
+          : null;
+        return {
+          href: `${RUTA_TAREA[borrador.tipo]}?colmena=${colmena.id}${paso ? `&paso=${String(paso)}` : ''}`,
+          texto: `Continuar ${NOMBRE_TAREA[borrador.tipo]} de ${colmena.codigo}`,
+          detalle: `${colmena.apiarioNombre}${paso ? ` · paso ${String(paso)} de ${String(TOTAL_PASOS)}` : ''} · guardado ${formatearFechaHora(borrador.actualizadoEn)}`,
+        };
+      })()
+    : null;
+
   return (
-    <>
-      <Encabezado titulo="ColmenApp Oro" />
-      <main id="contenido" className="contenido">
-        <div className="pila" style={{ gap: 4 }}>
-          <h2>Hola, {usuario?.nombreCompleto}</h2>
-          <p className="texto-suave">¿Qué apiario visita hoy?</p>
-        </div>
+    <MarcoCampo
+      titulo="Apiarios"
+      migas={[{ etiqueta: 'Apiarios' }]}
+      navegacion
+      listo={datos !== undefined}
+      accionFija={
+        reanudar ? (
+          <EnlaceCampo href={reanudar.href} className="boton boton--primario">
+            {reanudar.texto}
+            <IconoFlecha />
+          </EnlaceCampo>
+        ) : datos?.colmenas.length ? (
+          <BuscarColmena />
+        ) : undefined
+      }
+    >
+      {!datos ? (
+        <Esqueleto forma="lista" />
+      ) : (
+        <>
+          {reanudar ? (
+            <EnlaceCampo href={reanudar.href} className="tarjeta-enlace reanudar">
+              <span className="tarjeta-enlace__cuerpo">
+                <span className="tarjeta-enlace__titulo">{reanudar.texto}</span>
+                <span className="texto-suave">{reanudar.detalle}</span>
+              </span>
+              <IconoFlecha className="flecha" tamano={TAMANO_ICONO.l} />
+            </EnlaceCampo>
+          ) : null}
 
-        {datos.apiarios.length === 0 ? (
-          <Aviso tipo="advertencia" titulo="Aún no hay apiarios en este dispositivo">
-            <p>
-              Conéctese a internet: el catálogo de apiarios y colmenas se descarga solo. Luego
-              podrá registrar sin señal.
-            </p>
-          </Aviso>
-        ) : diasCatalogo !== null && diasCatalogo > DIAS_CADUCIDAD_CATALOGO ? (
-          // Advertir sin bloquear: registrar contra un catálogo viejo es mejor
-          // que no registrar (docs/05, sección 7).
-          <Aviso tipo="advertencia" titulo="El catálogo puede estar desactualizado">
-            <p>
-              Se descargó hace {Math.floor(diasCatalogo)} días. Puede registrar igual; se
-              actualizará cuando haya señal.
-            </p>
-          </Aviso>
-        ) : null}
+          <div className="pila pila--compacta">
+            <h2>Hola, {usuario?.nombreCompleto}</h2>
+            <p className="texto-suave">¿Qué apiario visita hoy?</p>
+          </div>
 
-        <ul className="lista-sin-estilo">
-          {datos.apiarios.map((a) => {
-            const colmenas = datos.colmenas.filter((c) => c.apiarioId === a.id).length;
-            const tareas = datos.tareas.filter((t) => t.apiarioId === a.id).length;
-            return (
-              <li key={a.id}>
-                <Link href={`/apiario?id=${a.id}`} className="tarjeta-enlace">
-                  <span className="tarjeta-enlace__cuerpo">
-                    <span className="tarjeta-enlace__titulo">{a.nombre}</span>
-                    <span className="texto-suave">
-                      {a.vereda ? `Vereda ${a.vereda} · ` : ''}
-                      {colmenas} colmenas
-                    </span>
-                    {tareas > 0 ? (
-                      <span className="estado estado--pendiente">
-                        <IconoPortapapeles tamano={20} />
-                        {tareas} {tareas === 1 ? 'actividad pendiente' : 'actividades pendientes'}
-                      </span>
-                    ) : null}
-                  </span>
-                  <IconoFlecha className="flecha" tamano={32} />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-
-        <div className="botonera">
-          <Link href="/tareas" className="boton boton--secundario">
-            <IconoPortapapeles />
-            Actividades pendientes ({datos.tareas.length})
-          </Link>
-          <Link href="/sincronizacion" className="boton boton--secundario">
-            <IconoSincronizar />
-            Estado de envío
-            {datos.porEnviar > 0 ? ` (${String(datos.porEnviar)} por enviar)` : ''}
-          </Link>
-        </div>
-
-        {datos.ultima ? (
-          <p className="texto-suave">
-            Catálogo actualizado: {formatearFechaHora(datos.ultima)}
-          </p>
-        ) : null}
-
-        <section className="pila" aria-label="Sesión">
-          {confirmarSalida ? (
-            <Aviso tipo="advertencia" titulo="¿Cerrar sesión en este dispositivo?">
-              {datos.porEnviar > 0 ? (
-                <p>
-                  Hay {datos.porEnviar} registros sin enviar. No se borran: se enviarán cuando
-                  alguien vuelva a ingresar en este dispositivo.
-                </p>
-              ) : (
-                <p>Para volver a registrar necesitará su usuario y contraseña.</p>
-              )}
-              <div className="fila" style={{ marginTop: 8 }}>
-                <button type="button" className="boton boton--peligro" onClick={() => void cerrarSesion()}>
-                  Sí, cerrar sesión
+          {datos.apiarios.length === 0 ? (
+            <EstadoVacio
+              icono={<IconoColmena tamano={TAMANO_ICONO.xl} />}
+              titulo="Aún no hay apiarios en este teléfono"
+              accion={
+                <button
+                  type="button"
+                  className="boton boton--secundario"
+                  onClick={() => void actualizar()}
+                  disabled={!enLinea || descargando}
+                >
+                  {descargando ? 'Descargando…' : 'Descargar el catálogo'}
                 </button>
-                <button type="button" className="boton" onClick={() => setConfirmarSalida(false)}>
-                  Cancelar
-                </button>
-              </div>
+              }
+            >
+              <p>
+                {enLinea
+                  ? 'Descargue el catálogo de apiarios y colmenas; después podrá registrar sin señal.'
+                  : 'Conéctese a internet para descargar el catálogo; después podrá registrar sin señal.'}
+              </p>
+            </EstadoVacio>
+          ) : diasCatalogo !== null && diasCatalogo > DIAS_CADUCIDAD_CATALOGO ? (
+            // Advertir sin bloquear: registrar contra un catálogo viejo es mejor
+            // que no registrar (docs/05, sección 7).
+            <Aviso tipo="advertencia" titulo="El catálogo puede estar desactualizado">
+              <p>
+                Se descargó hace {Math.floor(diasCatalogo)} días. Puede registrar igual; se
+                actualizará cuando haya señal.
+              </p>
             </Aviso>
-          ) : (
-            <div className="botonera">
-              <Link href="/cuenta" className="boton">
-                Mi cuenta y contraseña
-              </Link>
-              <button type="button" className="boton" onClick={() => setConfirmarSalida(true)}>
-                <IconoSalir />
-                Cerrar sesión
-              </button>
-            </div>
-          )}
-        </section>
-      </main>
-    </>
+          ) : null}
+
+          {errorCatalogo ? (
+            <Aviso tipo="error" rol="alert">
+              <p>{errorCatalogo}</p>
+            </Aviso>
+          ) : null}
+
+          <ul className="lista-sin-estilo">
+            {datos.apiarios.map((a) => {
+              const colmenas = datos.colmenas.filter((c) => c.apiarioId === a.id).length;
+              const tareas = datos.tareas.filter((t) => t.apiarioId === a.id).length;
+              return (
+                <li key={a.id}>
+                  <EnlaceCampo href={`/apiario?id=${a.id}`} className="tarjeta-enlace">
+                    <span className="tarjeta-enlace__cuerpo">
+                      <span className="tarjeta-enlace__titulo">{a.nombre}</span>
+                      <span className="texto-suave">
+                        {a.vereda ? `Vereda ${a.vereda} · ` : ''}
+                        {colmenas} colmenas
+                      </span>
+                      {tareas > 0 ? (
+                        <span className="estado estado--pendiente">
+                          <IconoPortapapeles tamano={TAMANO_ICONO.s} />
+                          {tareas} {tareas === 1 ? 'actividad pendiente' : 'actividades pendientes'}
+                        </span>
+                      ) : null}
+                    </span>
+                    <IconoFlecha className="flecha" tamano={TAMANO_ICONO.l} />
+                  </EnlaceCampo>
+                </li>
+              );
+            })}
+          </ul>
+
+          {datos.ultima ? (
+            <p className="texto-suave">Catálogo actualizado: {formatearFechaHora(datos.ultima)}</p>
+          ) : null}
+        </>
+      )}
+    </MarcoCampo>
   );
 }
 

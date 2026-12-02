@@ -1,8 +1,10 @@
 'use client';
 
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Encabezado } from '@/componentes/encabezado';
-import { PantallaCarga } from '@/componentes/estado';
+import { Esqueleto } from '@/componentes/esqueleto';
+import { EstadoVacio } from '@/componentes/estado';
+import { IconoPortapapeles, TAMANO_ICONO } from '@/componentes/iconos';
+import { MarcoCampo } from '@/componentes/marco-campo';
 import { Protegida } from '@/componentes/protegida';
 import { ListaTareas } from '@/componentes/tareas';
 import { bdLocal } from '@/lib/bd-local';
@@ -18,19 +20,28 @@ function Tareas() {
     return { apiarios, tareas };
   }, []);
 
-  if (!datos) return <PantallaCarga />;
-
   return (
-    <>
-      <Encabezado titulo="Actividades pendientes" volverA="/" />
-      <main id="contenido" className="contenido">
-        <p className="texto-suave">
-          Programadas por el administrador. Se actualizan cada vez que hay señal.
-        </p>
-        {datos.tareas.length === 0 ? (
-          <p>No hay actividades pendientes.</p>
-        ) : (
-          datos.apiarios.map((a) => {
+    <MarcoCampo
+      titulo="Actividades"
+      migas={[{ etiqueta: 'Actividades' }]}
+      navegacion
+      listo={datos !== undefined}
+    >
+      {!datos ? (
+        <Esqueleto forma="lista" />
+      ) : datos.tareas.length === 0 ? (
+        <EstadoVacio
+          icono={<IconoPortapapeles tamano={TAMANO_ICONO.xl} />}
+          titulo="No hay actividades pendientes"
+        >
+          <p>Las programa el administrador; aparecen aquí cada vez que hay señal.</p>
+        </EstadoVacio>
+      ) : (
+        <>
+          <p className="texto-suave">
+            Programadas por el administrador. Se actualizan cada vez que hay señal.
+          </p>
+          {datos.apiarios.map((a) => {
             const delApiario = datos.tareas.filter((t) => t.apiarioId === a.id);
             if (delApiario.length === 0) return null;
             return (
@@ -39,10 +50,10 @@ function Tareas() {
                 <ListaTareas tareas={delApiario} />
               </section>
             );
-          })
-        )}
-      </main>
-    </>
+          })}
+        </>
+      )}
+    </MarcoCampo>
   );
 }
 

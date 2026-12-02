@@ -18,7 +18,6 @@ import {
   validarCorreccion,
 } from '@colmenapp/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import {
@@ -28,13 +27,17 @@ import {
   Pulsador,
   SeleccionMultiple,
 } from '@/componentes/campos';
-import { Encabezado, useEnLinea } from '@/componentes/encabezado';
-import { Aviso, IndicadorEstado, PantallaCarga } from '@/componentes/estado';
+import { EnlaceCampo } from '@/componentes/enlace-campo';
+import { Esqueleto } from '@/componentes/esqueleto';
+import { Aviso, EstadoError, IndicadorEstado } from '@/componentes/estado';
 import { IconoCheck } from '@/componentes/iconos';
+import { MarcoCampo } from '@/componentes/marco-campo';
+import { migasRegistro, useSalidaConBorrador } from '@/componentes/marco-registro';
 import { Protegida } from '@/componentes/protegida';
 import { ErrorApi, apiJson, obtenerTokenAcceso } from '@/lib/api';
 import { type ColmenaLocal, bdLocal, guardarEnmiendaLocal } from '@/lib/bd-local';
 import { sincronizar } from '@/lib/cola-sincronizacion';
+import { useEnLinea } from '@/lib/conexion';
 import { combinar, diferencias } from '@/lib/correcciones';
 import { detallesDeValores, formatearFechaHora } from '@/lib/formato';
 import {
@@ -43,6 +46,7 @@ import {
   MOTIVOS_SANIDAD,
   PRODUCTOS_SANIDAD,
 } from '@/lib/opciones';
+import { VIBRACION, vibrar } from '@/lib/hapticos';
 import { useSesion } from '@/lib/sesion';
 import { nuevoUuid } from '@/lib/uuid';
 
@@ -267,7 +271,7 @@ function Confirmacion({ cambios, colmena }: { cambios: CambioCampo[]; colmena: C
       <h2 ref={titulo} tabIndex={-1}>
         Corrección guardada en el dispositivo
       </h2>
-      <ul className="lista-sin-estilo" style={{ textAlign: 'left' }}>
+      <ul className="lista-sin-estilo texto-izquierda">
         {cambios.map((c) => (
           <li key={c.campo}>{describirCambio(c)}</li>
         ))}
@@ -276,10 +280,10 @@ function Confirmacion({ cambios, colmena }: { cambios: CambioCampo[]; colmena: C
         El registro original se conserva; el administrador verá ambos. Se enviará solo cuando
         haya señal.
       </p>
-      <div className="botonera" style={{ width: '100%' }}>
-        <Link href={`/colmena?id=${colmena.id}`} className="boton boton--primario">
+      <div className="botonera ancho-completo">
+        <EnlaceCampo href={`/colmena?id=${colmena.id}`} className="boton boton--primario">
           Volver a la colmena {colmena.codigo}
-        </Link>
+        </EnlaceCampo>
       </div>
     </div>
   );
@@ -296,16 +300,39 @@ function FormularioCorreccion({
   vigentes: ValoresRegistro;
   fechaEvento: string;
 }) {
-  const [editados, setEditados] = useState<ValoresRegistro>(vigentes);
-  const [notas, setNotas] = useState(vigentes.notas ?? '');
-  const [motivo, setMotivo] = useState('');
+  // Lo que se lleva corregido sobrevive a salir y volver en la misma sesión
+  // (incluido el gesto «atrás» del sistema); se borra al guardar.
+  const clave = `colmenapp:correccion:${idCliente}`;
+  const [previo] = useState(() => leerEnCurso(clave));
+  const [editados, setEditados] = useState<ValoresRegistro>(previo?.editados ?? vigentes);
+  const [notas, setNotas] = useState(previo?.notas ?? vigentes.notas ?? '');
+  const [motivo, setMotivo] = useState(previo?.motivo ?? '');
   const [problema, setProblema] = useState<string | null>(null);
   const [errorMotivo, setErrorMotivo] = useState<string | undefined>(undefined);
   const [guardando, setGuardando] = useState(false);
   const [guardado, setGuardado] = useState<CambioCampo[] | null>(null);
 
   const cambiar = (parcial: Partial<ValoresRegistro>) =>
-    setEditados((previo) => ({ ...previo, ...parcial }) as ValoresRegistro);
+    setEditados((anterior) => ({ ...anterior, ...parcial }) as ValoresRegistro);
+
+  const hayCambios =
+    Object.keys(diferencias(vigentes, { ...editados, notas: notas.trim() || null } as ValoresRegistro))
+      .length > 0 || motivo.trim() !== '';
+
+  useEffect(() => {
+    if (guardado) return;
+    try {
+      if (hayCambios) sessionStorage.setItem(clave, JSON.stringify({ editados, notas, motivo }));
+      else sessionStorage.removeItem(clave);
+    } catch {
+      // Sin almacenamiento de sesión: la corrección dura lo que dure la pantalla.
+    }
+  }, [clave, editados, notas, motivo, hayCambios, guardado]);
+
+  const { interceptarSalida, hoja } = useSalidaConBorrador(
+    hayCambios && !guardado,
+    `Lo que lleva corregido de este registro de ${colmena.codigo} se conserva mientras la aplicación siga abierta.`,
+  );
 
   const guardar = async () => {
     setProblema(null);
@@ -343,6 +370,12 @@ function FormularioCorreccion({
     setGuardando(true);
     try {
       await guardarEnmiendaLocal(enmienda.data);
+      try {
+        sessionStorage.removeItem(clave);
+      } catch {
+        // Nada que limpiar.
+      }
+      vibrar(VIBRACION.guardado);
       setGuardado(resultado.cambios);
       window.scrollTo({ top: 0 });
       void sincronizar(obtenerTokenAcceso);
@@ -353,25 +386,43 @@ function FormularioCorreccion({
     }
   };
 
+  const marco = {
+    titulo: `Corregir registro · ${colmena.codigo}`,
+    migas: migasRegistro(colmena, 'Corregir registro'),
+    identidad: {
+      codigo: colmena.codigo,
+      apiario: colmena.apiarioNombre,
+      tarea: `Corrección de ${ETIQUETAS.tipoRegistro[vigentes.tipo].toLowerCase()}`,
+      fecha: formatearFechaHora(fechaEvento),
+    },
+  };
+
   if (guardado) {
     return (
-      <main id="contenido" className="contenido">
+      <MarcoCampo {...marco} navegacion>
         <Confirmacion cambios={guardado} colmena={colmena} />
-      </main>
+      </MarcoCampo>
     );
   }
 
   return (
-    <>
-      <main id="contenido" className="contenido">
-        <div className="rotulo-colmena">
-          <div>
-            <p className="texto-suave">{colmena.apiarioNombre}</p>
-            <p className="rotulo-colmena__codigo">{colmena.codigo}</p>
-          </div>
-          <span className="insignia insignia--oro">{ETIQUETAS.tipoRegistro[vigentes.tipo]}</span>
+    <MarcoCampo
+      {...marco}
+      interceptarSalida={interceptarSalida}
+      barra={
+        <div className="barra-accion">
+          <button
+            type="button"
+            className="boton boton--primario"
+            onClick={() => void guardar()}
+            disabled={guardando}
+          >
+            <IconoCheck />
+            {guardando ? 'Guardando…' : 'Guardar corrección'}
+          </button>
         </div>
-
+      }
+    >
         <Aviso tipo="info" titulo="El registro original no se borra">
           <p>
             {ETIQUETAS.tipoRegistro[vigentes.tipo]} del {formatearFechaHora(fechaEvento)}:{' '}
@@ -407,20 +458,23 @@ function FormularioCorreccion({
             <p>{problema}</p>
           </Aviso>
         ) : null}
-      </main>
-      <div className="barra-accion">
-        <button
-          type="button"
-          className="boton boton--primario"
-          onClick={() => void guardar()}
-          disabled={guardando}
-        >
-          <IconoCheck />
-          {guardando ? 'Guardando…' : 'Guardar corrección'}
-        </button>
-      </div>
-    </>
+        {hoja}
+    </MarcoCampo>
   );
+}
+
+/** Corrección en curso guardada en la sesión, si la hay. */
+function leerEnCurso(
+  clave: string,
+): { editados: ValoresRegistro; notas: string; motivo: string } | null {
+  try {
+    const crudo = typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(clave);
+    return crudo
+      ? (JSON.parse(crudo) as { editados: ValoresRegistro; notas: string; motivo: string })
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -470,7 +524,17 @@ function Correccion() {
     };
   }, [enLinea, idCliente]);
 
-  if (!local || remoto === undefined) return <PantallaCarga />;
+  if (!local || remoto === undefined) {
+    return (
+      <MarcoCampo
+        titulo="Corregir registro"
+        migas={[{ etiqueta: 'Apiarios', href: '/' }, { etiqueta: 'Corregir registro' }]}
+        listo={false}
+      >
+        <Esqueleto forma="formulario" />
+      </MarcoCampo>
+    );
+  }
 
   const elemento = combinar(
     local.registro,
@@ -478,19 +542,19 @@ function Correccion() {
     local.enmiendas,
     usuario?.id ?? null,
   );
-  const volver = colmenaId ? `/colmena?id=${colmenaId}` : '/';
 
   let contenido;
   if (!local.colmena || !elemento) {
     contenido = (
-      <Aviso tipo="error" titulo="No se encontró el registro">
-        <p>
-          {enLinea
-            ? 'El registro no está en este dispositivo ni en el servidor.'
-            : 'Este registro no está guardado en el dispositivo. Conéctese a internet para corregirlo.'}
-          {errorRemoto ? ` (${errorRemoto})` : ''}
-        </p>
-      </Aviso>
+      <EstadoError
+        titulo="No se encontró el registro"
+        causa={
+          (enLinea
+            ? 'El registro no está en este teléfono ni en el servidor.'
+            : 'Este registro no está guardado en el teléfono. Conéctese a internet para corregirlo.') +
+          (errorRemoto ? ` ${errorRemoto}` : '')
+        }
+      />
     );
   } else if (!elemento.propio) {
     contenido = (
@@ -504,41 +568,43 @@ function Correccion() {
   } else if (elemento.estado === 'REQUIERE_REVISION') {
     contenido = (
       <Aviso tipo="advertencia" titulo="Este registro no llegó al servidor">
-        <p>Resuelva primero su envío en «Estado de envío».</p>
+        <p>Resuelva primero su envío en «Envíos».</p>
         <IndicadorEstado estado={elemento.estado} />
       </Aviso>
     );
   } else {
+    // La clave es solo el registro: al guardar, la corrección nueva cambia los
+    // valores vigentes y no debe desmontar la confirmación.
     return (
-      <>
-        <Encabezado titulo="Corregir registro" volverA={volver} />
-        {/* La clave es solo el registro: al guardar, la corrección nueva cambia
-            los valores vigentes y no debe desmontar la confirmación. */}
-        <FormularioCorreccion
-          key={idCliente}
-          idCliente={idCliente}
-          colmena={local.colmena}
-          vigentes={elemento.valores}
-          fechaEvento={elemento.fechaEvento}
-        />
-      </>
+      <FormularioCorreccion
+        key={idCliente}
+        idCliente={idCliente}
+        colmena={local.colmena}
+        vigentes={elemento.valores}
+        fechaEvento={elemento.fechaEvento}
+      />
     );
   }
 
   return (
-    <>
-      <Encabezado titulo="Corregir registro" volverA={volver} />
-      <main id="contenido" className="contenido">
-        {contenido}
-      </main>
-    </>
+    <MarcoCampo
+      titulo="Corregir registro"
+      migas={
+        local.colmena
+          ? migasRegistro(local.colmena, 'Corregir registro')
+          : [{ etiqueta: 'Apiarios', href: '/' }, { etiqueta: 'Corregir registro' }]
+      }
+      navegacion
+    >
+      {contenido}
+    </MarcoCampo>
   );
 }
 
 export default function PaginaCorreccion() {
   return (
     <Protegida rol="REGISTRADOR">
-      <Suspense fallback={<PantallaCarga />}>
+      <Suspense fallback={null}>
         <Correccion />
       </Suspense>
     </Protegida>

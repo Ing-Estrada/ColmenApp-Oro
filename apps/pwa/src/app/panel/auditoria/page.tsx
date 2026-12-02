@@ -127,7 +127,7 @@ export default function PaginaAuditoria() {
 
   return (
     <main id="contenido" className="contenido">
-      <div className="pila" style={{ gap: 4 }}>
+      <div className="pila pila--compacta">
         <h2>Bitácora de auditoría</h2>
         <p className="texto-suave">
           Cada ingreso, envío de registros, exportación y cambio queda asentado aquí. La bitácora no
@@ -161,13 +161,13 @@ export default function PaginaAuditoria() {
               <tbody>
                 {datos.elementos.map((a) => (
                   <tr key={a.id}>
-                    <td style={{ whiteSpace: 'nowrap' }}>{formatearFechaHora(a.creadoEn)}</td>
+                    <td className="sin-salto">{formatearFechaHora(a.creadoEn)}</td>
                     <td>{a.actor ?? '—'}</td>
                     <td
-                      style={
+                      className={
                         a.accion === 'INICIO_SESION_FALLIDO' ||
                         a.accion === 'INTENTO_MODIFICACION_BLOQUEADO'
-                          ? { color: 'var(--error)', fontWeight: 650 }
+                          ? 'texto-error'
                           : undefined
                       }
                     >

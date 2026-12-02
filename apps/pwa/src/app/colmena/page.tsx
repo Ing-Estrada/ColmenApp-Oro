@@ -2,18 +2,29 @@
 
 import { ETIQUETAS, type Pagina, type RegistroVista, describirCambio } from '@colmenapp/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { Encabezado, useEnLinea } from '@/componentes/encabezado';
-import { Aviso, IndicadorEstado, PantallaCarga } from '@/componentes/estado';
-import { IconoGotero, IconoLupa, IconoTarro } from '@/componentes/iconos';
+import { EnlaceCampo } from '@/componentes/enlace-campo';
+import { Esqueleto } from '@/componentes/esqueleto';
+import { EstadoError, EstadoVacio, IndicadorEstado } from '@/componentes/estado';
+import { HojaInferior } from '@/componentes/hoja-inferior';
+import {
+  IconoFlecha,
+  IconoGotero,
+  IconoLupa,
+  IconoMas,
+  IconoTarro,
+  TAMANO_ICONO,
+} from '@/componentes/iconos';
+import { MarcoCampo } from '@/componentes/marco-campo';
 import { Protegida } from '@/componentes/protegida';
 import { ListaTareas } from '@/componentes/tareas';
 import { ErrorApi, apiJson, consulta } from '@/lib/api';
 import { bdLocal } from '@/lib/bd-local';
+import { useEnLinea } from '@/lib/conexion';
 import { historial } from '@/lib/correcciones';
 import { detallesDeValores, formatearFechaHora } from '@/lib/formato';
+import { TOTAL_PASOS, primerPasoPendiente, type ValoresInspeccion } from '@/lib/inspeccion';
 import { useSesion } from '@/lib/sesion';
 
 /**
@@ -22,11 +33,12 @@ import { useSesion } from '@/lib/sesion';
  * servidor, incluido lo registrado desde otros dispositivos. Cada registro
  * muestra su valor vigente y, si fue corregido, qué cambió y por qué (RF-07).
  */
-function Historial({ colmenaId }: { colmenaId: string }) {
+function Historial({ colmenaId, inspeccionar }: { colmenaId: string; inspeccionar: string }) {
   const enLinea = useEnLinea();
   const { usuario } = useSesion();
   const [remotos, setRemotos] = useState<RegistroVista[] | null>(null);
   const [errorRemoto, setErrorRemoto] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
 
   const locales = useLiveQuery(async () => {
     const registros = await bdLocal.registros
@@ -47,33 +59,38 @@ function Historial({ colmenaId }: { colmenaId: string }) {
         }
       })
       .catch((e: unknown) => {
-        if (vigente) setErrorRemoto(e instanceof ErrorApi ? e.message : 'No se pudo consultar.');
+        if (vigente) setErrorRemoto(e instanceof ErrorApi ? e.message : 'No se pudo consultar el servidor.');
       });
     return () => {
       vigente = false;
     };
-  }, [colmenaId, enLinea]);
+  }, [colmenaId, enLinea, intento]);
 
-  if (!locales) return <PantallaCarga texto="Cargando historial…" />;
+  if (!locales) return <Esqueleto forma="linea-tiempo" texto="Cargando el historial…" />;
 
-  const elementos = historial(
-    locales.registros,
-    remotos,
-    locales.enmiendas,
-    usuario?.id ?? null,
-  );
+  const elementos = historial(locales.registros, remotos, locales.enmiendas, usuario?.id ?? null);
 
   return (
     <div className="pila">
       {!enLinea ? (
-        <p className="texto-suave">Sin conexión: se muestra lo guardado en este dispositivo.</p>
+        <p className="texto-suave">Sin conexión: se muestra lo guardado en este teléfono.</p>
       ) : errorRemoto ? (
-        <p className="texto-suave">
-          No se pudo consultar el servidor ({errorRemoto}). Se muestra lo guardado aquí.
-        </p>
+        <EstadoError
+          titulo="No se pudo traer el historial del servidor"
+          causa={`${errorRemoto} Abajo está lo guardado en este teléfono.`}
+          alReintentar={() => setIntento((n) => n + 1)}
+        />
       ) : null}
       {elementos.length === 0 ? (
-        <p className="texto-suave">Esta colmena aún no tiene registros.</p>
+        <EstadoVacio
+          icono={<IconoLupa tamano={TAMANO_ICONO.xl} />}
+          titulo="Aún no hay inspecciones en esta colmena"
+          accion={
+            <EnlaceCampo href={inspeccionar} className="boton boton--secundario">
+              Registrar la primera
+            </EnlaceCampo>
+          }
+        />
       ) : (
         <ol className="linea-tiempo">
           {elementos.map((e) => (
@@ -115,18 +132,18 @@ function Historial({ colmenaId }: { colmenaId: string }) {
                   </ul>
                 </div>
               ) : null}
-              <div className="fila" style={{ justifyContent: 'space-between' }}>
+              <div className="fila fila--extremos">
                 <IndicadorEstado estado={e.estado} />
                 <span className="texto-suave">{e.registradoPor ?? ''}</span>
               </div>
               {e.mensajeError ? <p className="campo__error">{e.mensajeError}</p> : null}
               {e.propio && e.estado !== 'REQUIERE_REVISION' ? (
-                <Link
+                <EnlaceCampo
                   href={`/registro/correccion?registro=${e.idCliente}&colmena=${colmenaId}`}
                   className="boton boton--secundario"
                 >
                   Corregir este registro
-                </Link>
+                </EnlaceCampo>
               ) : null}
             </li>
           ))}
@@ -136,93 +153,126 @@ function Historial({ colmenaId }: { colmenaId: string }) {
   );
 }
 
+/** «Otro registro»: cosecha y sanidad, menos frecuentes que la inspección. */
+function OtroRegistro({ colmenaId, codigo }: { colmenaId: string; codigo: string }) {
+  const [abierta, setAbierta] = useState(false);
+  return (
+    <>
+      <button type="button" className="boton boton--secundario" onClick={() => setAbierta(true)}>
+        <IconoMas />
+        Otro
+      </button>
+      <HojaInferior abierta={abierta} titulo={`Otro registro en ${codigo}`} alCerrar={() => setAbierta(false)}>
+        <EnlaceCampo
+          href={`/registro/cosecha?colmena=${colmenaId}`}
+          className="accion-grande"
+          onClick={() => setAbierta(false)}
+        >
+          <IconoTarro tamano={TAMANO_ICONO.l} />
+          <span>
+            Cosecha
+            <small>Miel, polen o propóleo</small>
+          </span>
+        </EnlaceCampo>
+        <EnlaceCampo
+          href={`/registro/sanidad?colmena=${colmenaId}`}
+          className="accion-grande"
+          onClick={() => setAbierta(false)}
+        >
+          <IconoGotero tamano={TAMANO_ICONO.l} />
+          <span>
+            Sanidad y nutrición
+            <small>Producto aplicado</small>
+          </span>
+        </EnlaceCampo>
+      </HojaInferior>
+    </>
+  );
+}
+
 function Colmena() {
   const id = useSearchParams().get('id') ?? '';
   const datos = useLiveQuery(async () => {
-    const [colmena, tareas] = await Promise.all([
+    const [colmena, tareas, borradores] = await Promise.all([
       bdLocal.colmenas.get(id),
       bdLocal.tareas.where('colmenaId').equals(id).sortBy('fechaObjetivo'),
+      bdLocal.borradores.where('colmenaId').equals(id).toArray(),
     ]);
-    return { colmena: colmena ?? null, tareas };
+    return {
+      colmena: colmena ?? null,
+      tareas,
+      inspeccion: borradores.find((b) => b.tipo === 'DIAGNOSTICO') ?? null,
+    };
   }, [id]);
 
-  if (!datos) return <PantallaCarga />;
-  const { colmena, tareas } = datos;
-
-  if (!colmena) {
+  if (datos && !datos.colmena) {
     return (
-      <>
-        <Encabezado titulo="Colmena" volverA="/" />
-        <main id="contenido" className="contenido">
-          <Aviso tipo="error" titulo="No se encontró la colmena">
-            <p>Vuelva al inicio y elíjala de la lista.</p>
-          </Aviso>
-        </main>
-      </>
+      <MarcoCampo titulo="Colmena" migas={[{ etiqueta: 'Apiarios', href: '/' }, { etiqueta: 'Colmena' }]} navegacion>
+        <EstadoError
+          titulo="No se encontró la colmena"
+          causa="No está en el catálogo de este teléfono. Vuelva a Apiarios y elíjala de la lista."
+        />
+      </MarcoCampo>
     );
   }
 
+  const colmena = datos?.colmena;
+  const codigo = colmena?.codigo ?? '';
+  const paso = datos?.inspeccion
+    ? primerPasoPendiente(datos.inspeccion.valores as ValoresInspeccion)
+    : null;
+  const inspeccionar = `/registro/diagnostico?colmena=${id}${paso ? `&paso=${String(paso)}` : ''}`;
+
   return (
-    <>
-      <Encabezado titulo={`Colmena ${colmena.codigo}`} volverA={`/apiario?id=${colmena.apiarioId}`} />
-      <main id="contenido" className="contenido">
-        <div className="rotulo-colmena">
-          <div>
-            <p className="texto-suave">{colmena.apiarioNombre}</p>
-            <p className="rotulo-colmena__codigo">{colmena.codigo}</p>
-          </div>
-        </div>
+    <MarcoCampo
+      titulo={colmena ? `Colmena ${codigo}` : 'Colmena'}
+      migas={[
+        { etiqueta: 'Apiarios', href: '/' },
+        ...(colmena ? [{ etiqueta: colmena.apiarioNombre, href: `/apiario?id=${colmena.apiarioId}` }] : []),
+        { etiqueta: colmena ? codigo : 'Colmena' },
+      ]}
+      {...(colmena ? { identidad: { codigo, apiario: colmena.apiarioNombre } } : {})}
+      navegacion
+      listo={datos !== undefined}
+      {...(colmena
+        ? {
+            accionFija: (
+              <div className="barra-accion__fila barra-accion__fila--pares">
+                <EnlaceCampo href={inspeccionar} className="boton boton--primario">
+                  {paso ? `Continuar inspección (${String(paso)}/${String(TOTAL_PASOS)})` : 'Inspeccionar'}
+                  <IconoFlecha />
+                </EnlaceCampo>
+                <OtroRegistro colmenaId={id} codigo={codigo} />
+              </div>
+            ),
+          }
+        : {})}
+    >
+      {!colmena ? (
+        <Esqueleto forma="linea-tiempo" />
+      ) : (
+        <>
+          {datos.tareas.length > 0 ? (
+            <section className="pila" aria-labelledby="titulo-tareas">
+              <h2 id="titulo-tareas">Qué toca hacerle</h2>
+              <ListaTareas tareas={datos.tareas} mostrarLugar={false} />
+            </section>
+          ) : null}
 
-        <nav className="acciones-colmena" aria-label="Nuevo registro">
-          <Link href={`/registro/diagnostico?colmena=${colmena.id}`} className="accion-grande">
-            <IconoLupa tamano={32} />
-            <span>
-              Diagnóstico
-              <small>Estado de la colonia</small>
-            </span>
-          </Link>
-          <Link
-            href={`/registro/cosecha?colmena=${colmena.id}`}
-            className="accion-grande accion-grande--secundaria"
-          >
-            <IconoTarro tamano={32} />
-            <span>
-              Cosecha
-              <small>Miel, polen o propóleo</small>
-            </span>
-          </Link>
-          <Link
-            href={`/registro/sanidad?colmena=${colmena.id}`}
-            className="accion-grande accion-grande--secundaria"
-          >
-            <IconoGotero tamano={32} />
-            <span>
-              Sanidad y nutrición
-              <small>Producto aplicado</small>
-            </span>
-          </Link>
-        </nav>
-
-        {tareas.length > 0 ? (
-          <section className="pila" aria-labelledby="titulo-tareas">
-            <h2 id="titulo-tareas">Qué toca hacerle</h2>
-            <ListaTareas tareas={tareas} mostrarLugar={false} />
+          <section className="pila" aria-labelledby="titulo-historial">
+            <h2 id="titulo-historial">Qué se le ha hecho</h2>
+            <Historial colmenaId={colmena.id} inspeccionar={inspeccionar} />
           </section>
-        ) : null}
-
-        <section className="pila" aria-labelledby="titulo-historial">
-          <h2 id="titulo-historial">Qué se le ha hecho</h2>
-          <Historial colmenaId={colmena.id} />
-        </section>
-      </main>
-    </>
+        </>
+      )}
+    </MarcoCampo>
   );
 }
 
 export default function PaginaColmena() {
   return (
     <Protegida rol="REGISTRADOR">
-      <Suspense fallback={<PantallaCarga />}>
+      <Suspense fallback={null}>
         <Colmena />
       </Suspense>
     </Protegida>

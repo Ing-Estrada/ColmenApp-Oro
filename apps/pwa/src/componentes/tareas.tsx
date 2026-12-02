@@ -1,7 +1,7 @@
 import { ETIQUETAS, type EstadoTarea } from '@colmenapp/shared';
 import type { TareaLocal } from '@/lib/bd-local';
 import { diasDesde, formatearDia } from '@/lib/formato';
-import { IconoPortapapeles } from './iconos';
+import { IconoPortapapeles, TAMANO_ICONO } from './iconos';
 
 function vencimiento(fecha: string): { texto: string; clase: string } {
   const dias = diasDesde(fecha);
@@ -35,15 +35,15 @@ export function ListaTareas({
       {tareas.map((t) => {
         const v = vencimiento(t.fechaObjetivo);
         return (
-          <li key={t.id} className="tarjeta pila" style={{ gap: 6 }}>
-            <div className="fila" style={{ justifyContent: 'space-between' }}>
+          <li key={t.id} className="tarjeta pila pila--compacta">
+            <div className="fila fila--extremos">
               <span className={v.clase}>
-                <IconoPortapapeles tamano={20} />
+                <IconoPortapapeles tamano={TAMANO_ICONO.s} />
                 {v.texto}
               </span>
               <span className="texto-suave">{formatearDia(t.fechaObjetivo)}</span>
             </div>
-            <p style={{ fontWeight: 600 }}>{t.descripcion}</p>
+            <p className="texto-medio">{t.descripcion}</p>
             {mostrarLugar ? (
               <p className="texto-suave">
                 {t.colmenaCodigo ? `Colmena ${t.colmenaCodigo} · ` : 'Todo el apiario · '}

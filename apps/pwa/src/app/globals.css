@@ -683,6 +683,10 @@ button {
 
 /* ── Navegación inferior ── */
 
+.nav-inferior {
+  width: 100%;
+}
+
 .nav-inferior__lista {
   list-style: none;
   margin: 0;

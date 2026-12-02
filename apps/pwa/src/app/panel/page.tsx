@@ -127,7 +127,7 @@ export default function PaginaRegistros() {
 
   return (
     <main id="contenido" className="contenido">
-      <div className="fila" style={{ justifyContent: 'space-between' }}>
+      <div className="fila fila--extremos">
         <h2>Registros de campo</h2>
         <button
           type="button"
@@ -272,14 +272,14 @@ export default function PaginaRegistros() {
                 <tbody>
                   {resultado.elementos.map((r) => (
                     <tr key={r.id}>
-                      <td style={{ whiteSpace: 'nowrap' }}>{formatearFechaHora(r.fechaEvento)}</td>
+                      <td className="sin-salto">{formatearFechaHora(r.fechaEvento)}</td>
                       <td>{r.apiarioNombre}</td>
-                      <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{r.colmenaCodigo}</td>
+                      <td className="texto-fuerte sin-salto">{r.colmenaCodigo}</td>
                       <td>{ETIQUETAS.tipoRegistro[r.tipo]}</td>
                       <td>{detallesDeVista(r).join(' · ')}</td>
                       <td>{r.registradoPor}</td>
                       <td>
-                        <div className="pila" style={{ gap: 4 }}>
+                        <div className="pila pila--compacta">
                           {r.correcciones.length > 0 ? (
                             // El valor mostrado ya es el corregido; aquí se ve qué cambió,
                             // quién, cuándo y por qué (RF-07).
@@ -304,7 +304,7 @@ export default function PaginaRegistros() {
                             </details>
                           ) : null}
                           {r.ubicacionVerosimil === false ? (
-                            <span className="insignia" style={{ color: 'var(--advertencia)' }}>
+                            <span className="insignia texto-advertencia">
                               Ubicación dudosa
                             </span>
                           ) : null}

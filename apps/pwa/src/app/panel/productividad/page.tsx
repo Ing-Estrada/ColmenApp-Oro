@@ -7,7 +7,7 @@ import {
   type ProductoCosecha,
   type ReporteProductividadVista,
 } from '@colmenapp/shared';
-import { useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { Aviso, PantallaCarga } from '@/componentes/estado';
 import { ErrorApi, apiJson, consulta } from '@/lib/api';
 import { formatearDia, formatearFecha, formatearNumero } from '@/lib/formato';
@@ -74,7 +74,7 @@ export default function PaginaProductividad() {
 
   return (
     <main id="contenido" className="contenido">
-      <div className="pila" style={{ gap: 4 }}>
+      <div className="pila pila--compacta">
         <h2>Colmenas más productoras</h2>
         <p className="texto-suave">
           Kilos cosechados por colmena, con las correcciones aplicadas. Sirve para elegir las
@@ -229,7 +229,7 @@ export default function PaginaProductividad() {
                   {filas.map((c) => (
                     <tr key={c.colmenaId}>
                       <td>{c.posicion}</td>
-                      <td style={{ whiteSpace: 'nowrap' }}>
+                      <td className="sin-salto">
                         <strong>{c.codigo}</strong>
                         <div className="texto-suave">
                           {c.apiarioNombre}
@@ -241,14 +241,14 @@ export default function PaginaProductividad() {
                           <span
                             className="barra-dato__barra"
                             aria-hidden="true"
-                            style={{ width: `${String(maximo ? Math.max(4, (c.totalKg / maximo) * 80) : 4)}px` }}
+                            style={{ '--proporcion': String(maximo ? c.totalKg / maximo : 0) } as CSSProperties}
                           />
-                          <strong style={{ whiteSpace: 'nowrap' }}>{formatearNumero(c.totalKg)} kg</strong>
+                          <strong className="sin-salto">{formatearNumero(c.totalKg)} kg</strong>
                         </div>
                       </td>
                       <td>{c.cosechas}</td>
                       <td>{formatearNumero(c.promedioKg)} kg</td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{formatearFecha(c.ultimaCosecha)}</td>
+                      <td className="sin-salto">{formatearFecha(c.ultimaCosecha)}</td>
                       <td>{c.temperamento ? ETIQUETAS.temperamento[c.temperamento] : 'Sin diagnóstico'}</td>
                       <td>
                         {c.estadoCamaraCria ? ETIQUETAS.estadoCamaraCria[c.estadoCamaraCria] : '—'}

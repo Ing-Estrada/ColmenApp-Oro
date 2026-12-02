@@ -97,7 +97,7 @@ function Importacion({ alTerminar }: { alTerminar: () => void }) {
         Suba el Excel con las colmenas de cada apiario. Primero verá una revisión fila por fila;
         no se crea nada hasta que confirme, y si alguna fila tiene un error no se importa ninguna.
       </p>
-      <div className="fila" style={{ flexWrap: 'wrap', alignItems: 'end' }}>
+      <div className="fila fila--al-pie">
         <button
           type="button"
           className="boton"
@@ -146,7 +146,7 @@ function Importacion({ alTerminar }: { alTerminar: () => void }) {
             {vista.conErrores ? (
               <>
                 {' '}
-                y <strong style={{ color: 'var(--error)' }}>{vista.conErrores} con errores</strong>
+                y <strong className="texto-error">{vista.conErrores} con errores</strong>
               </>
             ) : null}
             .
@@ -154,7 +154,7 @@ function Importacion({ alTerminar }: { alTerminar: () => void }) {
               ? ` Se crearán los apiarios: ${vista.apiariosNuevos.join(', ')}.`
               : ''}
           </p>
-          <div className="tabla-contenedor" style={{ maxHeight: 420 }}>
+          <div className="tabla-contenedor tabla-contenedor--limitada">
             <table className="tabla">
               <caption className="solo-lectores">Revisión del archivo, fila por fila</caption>
               <thead>
@@ -172,8 +172,8 @@ function Importacion({ alTerminar }: { alTerminar: () => void }) {
                 {vista.filas.map((f) => (
                   <tr key={f.fila}>
                     <td>{f.fila}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{f.apiario}</td>
-                    <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{f.codigo}</td>
+                    <td className="sin-salto">{f.apiario}</td>
+                    <td className="texto-fuerte sin-salto">{f.codigo}</td>
                     <td>{f.estado ? ETIQUETAS.estadoColmena[f.estado] : '—'}</td>
                     <td>{f.instaladaEn ? formatearDia(f.instaladaEn) : ''}</td>
                     <td>{f.origen ?? ''}</td>
@@ -181,7 +181,7 @@ function Importacion({ alTerminar }: { alTerminar: () => void }) {
                       {f.errores.length === 0 ? (
                         <span className="estado estado--sincronizado">Lista</span>
                       ) : (
-                        <ul className="lista-sin-estilo campo__error" style={{ display: 'block' }}>
+                        <ul className="lista-sin-estilo texto-error">
                           {f.errores.map((e) => (
                             <li key={e}>{e}</li>
                           ))}
@@ -540,7 +540,7 @@ export default function PaginaEstructura() {
       <Importacion alTerminar={() => void cargar()} />
 
       <section className="pila" aria-labelledby="titulo-apiarios">
-        <div className="fila" style={{ justifyContent: 'space-between' }}>
+        <div className="fila fila--extremos">
           <h2 id="titulo-apiarios">Apiarios</h2>
           <button type="button" className="boton" onClick={() => setEditandoApiario('nuevo')}>
             Nuevo apiario
@@ -569,7 +569,7 @@ export default function PaginaEstructura() {
             <tbody>
               {apiarios.map((a) => (
                 <tr key={a.id}>
-                  <td style={{ fontWeight: 700 }}>{a.nombre}</td>
+                  <td className="texto-fuerte">{a.nombre}</td>
                   <td>
                     {[a.vereda ? `Vereda ${a.vereda}` : null, a.municipio, a.departamento]
                       .filter(Boolean)
@@ -583,7 +583,7 @@ export default function PaginaEstructura() {
                   </td>
                   <td>{a.activo ? 'Activo' : 'Desactivado'}</td>
                   <td>
-                    <div className="fila" style={{ flexWrap: 'wrap', gap: 8 }}>
+                    <div className="fila fila--compacta">
                       <button type="button" className="boton" onClick={() => setEditandoApiario(a)}>
                         Editar<span className="solo-lectores"> {a.nombre}</span>
                       </button>
@@ -601,9 +601,9 @@ export default function PaginaEstructura() {
       </section>
 
       <section className="pila" aria-labelledby="titulo-colmenas">
-        <div className="fila" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <div className="fila fila--extremos">
           <h2 id="titulo-colmenas">Colmenas</h2>
-          <div className="fila" style={{ alignItems: 'end' }}>
+          <div className="fila fila--al-pie">
             <CampoPanel id="filtro-colmenas-apiario" etiqueta="Apiario">
               <select
                 id="filtro-colmenas-apiario"
@@ -655,7 +655,7 @@ export default function PaginaEstructura() {
               <tbody>
                 {colmenas.map((c) => (
                   <tr key={c.id}>
-                    <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{c.codigo}</td>
+                    <td className="texto-fuerte sin-salto">{c.codigo}</td>
                     <td>{c.apiarioNombre}</td>
                     <td>
                       <label className="solo-lectores" htmlFor={`estado-colmena-${c.id}`}>
@@ -677,7 +677,7 @@ export default function PaginaEstructura() {
                     <td>{c.instaladaEn ? formatearDia(c.instaladaEn) : ''}</td>
                     <td>{c.origen ?? ''}</td>
                     <td>{c.registros}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
+                    <td className="sin-salto">
                       {c.ultimoRegistro ? formatearFechaHora(c.ultimoRegistro) : 'Sin registros'}
                     </td>
                     <td>
