@@ -2,7 +2,7 @@
 # Imagen de la API. Construcción multietapa para que la imagen final no
 # contenga la cadena de compilación ni las dependencias de desarrollo.
 
-FROM node:22-alpine AS base
+FROM node:25-alpine AS base
 RUN corepack enable && apk add --no-cache libc6-compat
 WORKDIR /app
 
@@ -22,7 +22,7 @@ RUN pnpm --filter @colmenapp/shared build \
  && pnpm prune --prod
 
 # ── Imagen final ─────────────────────────────────────────────────────────────
-FROM node:22-alpine AS runtime
+FROM node:25-alpine AS runtime
 RUN apk add --no-cache libc6-compat \
  && addgroup -g 1001 -S nodejs \
  && adduser -u 1001 -S nodejs -G nodejs
