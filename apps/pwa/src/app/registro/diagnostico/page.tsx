@@ -160,10 +160,15 @@ function PasosInspeccion({
   const { fijarCoordenadas, guardar, guardarPronto } = borrador;
 
   // La URL siempre dice el paso real (un enlace viejo o un salto no válido se corrigen).
+  const pasoEnUrl = parametros.get('paso');
   useEffect(() => {
-    if (guardado || parametros.get('paso') === String(paso)) return;
-    window.history.replaceState(null, '', url(paso));
-  }, [paso, guardado]);
+    if (guardado || pasoEnUrl === String(paso)) return;
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}?colmena=${colmena.id}&paso=${String(paso)}`,
+    );
+  }, [paso, guardado, pasoEnUrl, colmena.id]);
 
   useEffect(() => {
     const alRetroceder = () => {
