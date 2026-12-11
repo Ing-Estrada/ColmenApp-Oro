@@ -46,7 +46,7 @@ function contexto(token: string | null, sinAutorizacion = false) {
   return { ctx, peticion };
 }
 
-describe('Guarda de autenticación · autorización de datos (RNF-12)', () => {
+describe('Guarda de autenticación · autorización de datos (SRS §7, Ley 1581)', () => {
   it('deja pasar a quien ya aceptó la versión vigente', async () => {
     const { ctx, peticion } = contexto('valido');
     await expect(armar(AUTORIZACION_DATOS.version).canActivate(ctx)).resolves.toBe(true);

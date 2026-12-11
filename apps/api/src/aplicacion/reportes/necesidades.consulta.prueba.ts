@@ -33,7 +33,7 @@ const colmena = (
   ultimoDiagnostico: valores ? { fecha: new Date(fecha), valores } : null,
 });
 
-describe('Resumen de necesidades por apiario (RF-N)', () => {
+describe('Resumen de necesidades por apiario (RF-05)', () => {
   it('junta los faltantes iguales aunque se hayan escrito distinto', () => {
     const [apiario] = resumirNecesidades([
       colmena('El Roble', 'C-2', diagnostico(['Cera estampada', 'Núcleo'])),

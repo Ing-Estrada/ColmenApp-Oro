@@ -13,7 +13,7 @@ vi.mock('@/lib/conexion', () => ({ useEnLinea: () => red.enLinea }));
 
 const { PantallaAutorizacion } = await import('../autorizacion-datos');
 
-describe('Autorización de datos personales (RNF-12)', () => {
+describe('Autorización de datos personales (SRS §7, Ley 1581)', () => {
   beforeEach(() => {
     sesion.aceptarAutorizacion.mockClear();
     red.enLinea = true;
@@ -43,7 +43,7 @@ describe('Autorización de datos personales (RNF-12)', () => {
   });
 });
 
-describe('Acompañante de la visita (RF-R)', () => {
+describe('Acompañante de la visita (RF-01)', () => {
   beforeEach(() => localStorage.clear());
 
   it('ofrece los acompañantes recientes como botones que se marcan y desmarcan', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RANGOS_VACIOS, parametrosRango, rangosActivos, validarRangos } from '../filtros-panel';
 
-describe('Filtros por cantidades del panel (RF-J)', () => {
+describe('Filtros por cantidades del panel (RF-04)', () => {
   it('envía solo los extremos escritos, con coma decimal', () => {
     expect(parametrosRango({ ...RANGOS_VACIOS, kgMin: ' 2,5 ', cuadrosMax: '8' })).toEqual({
       kgMin: '2.5',

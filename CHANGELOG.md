@@ -7,6 +7,20 @@ versionamiento conforme a [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- El registrador puede marcar en campo una colmena que aún no está en el
+  catálogo, sin conexión; se envía antes que sus registros (RF-01).
+- Campo opcional «Acompañante» en las visitas, con los nombres recientes a un
+  toque; también sale en el XLSX (RF-01).
+- Filtros por cantidades en el panel (cuadros, postura, reservas, kilogramos)
+  sobre los valores vigentes (RF-04).
+- Pantalla «Necesidades» del panel: lo que falta por apiario (RF-05).
+- La corrección de un registro solo se permite hasta la siguiente visita a la
+  misma colmena; después, el cambio va en el registro nuevo (RF-07).
+- Autorización de tratamiento de datos personales al entrar, con versión y
+  fecha guardadas; el servidor la exige (SRS §7, Ley 1581). El texto es un
+  borrador para que la asociación lo revise.
+- Configuración de ESLint 9 y verificación de integridad de la base en CI.
+
 - Estructura inicial del monorepo (API, PWA y paquete de contratos compartidos).
 - Especificación de requisitos de software (SRS) derivada del formulario de
   levantamiento del 2026-12-01.
@@ -100,6 +114,11 @@ versionamiento conforme a [SemVer](https://semver.org/lang/es/).
   `@testing-library/dom`.
 
 ### Corregido
+
+- CI fallaba al instalar porque fijaba una versión de pnpm distinta de la de
+  `packageManager`; ahora la toma de ahí.
+- `pnpm lint` no corría por falta de configuración plana de ESLint 9, y
+  `format:check` fallaba en 83 archivos.
 
 - Sin red, cada cambio de pantalla recargaba la página entera: el service
   worker no tenía el contenido de navegación que pide Next.js. Ahora lo

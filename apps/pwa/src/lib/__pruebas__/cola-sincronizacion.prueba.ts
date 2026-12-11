@@ -44,7 +44,7 @@ const enmienda = (id: string, original: string): EnmiendaLocal => ({
 
 const ids = (l: { idCliente: string }[]) => l.map((e) => e.idCliente);
 
-describe('Armado del lote de sincronización', () => {
+describe('Armado del lote de sincronización (RF-01, RNF-02)', () => {
   it('envía la colmena nueva junto con los registros que la usan', () => {
     const lote = armarLote(
       { altas: [alta('C-NUEVA')], registros: [registro('r1', 'C-NUEVA')], enmiendas: [] },
