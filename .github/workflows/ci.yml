@@ -15,7 +15,6 @@ permissions:
 
 env:
   NODE_VERSION: '22'
-  PNPM_VERSION: '9'
 
 jobs:
   calidad:
@@ -46,9 +45,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # La versión de pnpm sale del campo packageManager de package.json.
+      # Declararla también aquí hace fallar la acción por conflicto de versiones.
       - uses: pnpm/action-setup@v4
-        with:
-          version: ${{ env.PNPM_VERSION }}
 
       - uses: actions/setup-node@v4
         with:
@@ -70,6 +69,9 @@ jobs:
       - name: Migraciones
         run: pnpm --filter @colmenapp/api prisma:deploy
 
+      - name: Integridad de la base de datos
+        run: pnpm --filter @colmenapp/api prisma:integridad
+
       - name: Pruebas
         run: pnpm test
 
@@ -84,12 +86,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
-        with:
-          version: '9'
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
 
       - name: Instalar dependencias
