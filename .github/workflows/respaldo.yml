@@ -1,7 +1,8 @@
 name: Respaldo semanal
 
 # RNF-09: el cliente solicitó copia de seguridad semanal.
-# Requiere los secretos BACKUP_DATABASE_URL y, opcionalmente, BACKUP_WEBHOOK_URL.
+# Secretos requeridos: BACKUP_DATABASE_URL y BACKUP_GPG_PUBLIC_KEY (llave pública
+# armada en ASCII). El repositorio es público: nunca se sube un volcado sin cifrar.
 
 on:
   schedule:
@@ -18,29 +19,57 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - name: Verificar configuración
+        id: config
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          GPG_PUBLIC_KEY: ${{ secrets.BACKUP_GPG_PUBLIC_KEY }}
+        run: |
+          faltan=()
+          [ -n "${DATABASE_URL:-}" ] || faltan+=(BACKUP_DATABASE_URL)
+          [ -n "${GPG_PUBLIC_KEY:-}" ] || faltan+=(BACKUP_GPG_PUBLIC_KEY)
+          if [ ${#faltan[@]} -gt 0 ]; then
+            echo "::warning title=Respaldo omitido::Faltan los secretos: ${faltan[*]}. No hay base de producción configurada; no se generó respaldo."
+            echo "listo=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "listo=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Instalar cliente de PostgreSQL 17
+        if: steps.config.outputs.listo == 'true'
         run: |
-          sudo sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
-          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/pgdg.gpg
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            | sudo gpg --dearmor -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends postgresql-client-17
 
       - name: Generar volcado cifrado
+        if: steps.config.outputs.listo == 'true'
         env:
           DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
-          GPG_RECIPIENT: ${{ secrets.BACKUP_GPG_RECIPIENT }}
+          GPG_PUBLIC_KEY: ${{ secrets.BACKUP_GPG_PUBLIC_KEY }}
         run: |
           set -euo pipefail
-          nombre="colmenapp-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
-          pg_dump --no-owner --no-privileges "$DATABASE_URL" | gzip -9 > "$nombre"
+          umask 077
+          export GNUPGHOME="$(mktemp -d)"
+          printf '%s\n' "$GPG_PUBLIC_KEY" | gpg --batch --import
+          huella="$(gpg --batch --with-colons --list-keys | awk -F: '/^fpr:/ {print $10; exit}')"
+          nombre="colmenapp-$(date -u +%Y%m%dT%H%M%SZ).sql.gz.gpg"
+          pg_dump --no-owner --no-privileges --dbname="$DATABASE_URL" \
+            | gzip -9 \
+            | gpg --batch --yes --trust-model always --encrypt --recipient "$huella" --output "$nombre"
+          test -s "$nombre"
           echo "ARCHIVO=$nombre" >> "$GITHUB_ENV"
-          echo "Tamaño: $(du -h "$nombre" | cut -f1)"
+          echo "Tamaño cifrado: $(du -h "$nombre" | cut -f1)"
 
       - name: Conservar como artefacto
+        if: steps.config.outputs.listo == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: respaldo-base-de-datos
           path: ${{ env.ARCHIVO }}
           retention-days: 60
+          if-no-files-found: error

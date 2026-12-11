@@ -73,7 +73,19 @@ El cliente solicitó respaldo semanal. Hay dos mecanismos; se recomienda mantene
 
 ### 4.1 Automático
 
-El flujo de trabajo `.github/workflows/respaldo.yml` se ejecuta los domingos a las 02:00 hora de Colombia, fuera de la jornada de campo. Requiere configurar el secreto `BACKUP_DATABASE_URL` en el repositorio.
+El flujo de trabajo `.github/workflows/respaldo.yml` se ejecuta los domingos a las 02:00 hora de Colombia, fuera de la jornada de campo. Requiere configurar dos secretos en el repositorio:
+
+- `BACKUP_DATABASE_URL`: cadena de conexión a la base de producción.
+- `BACKUP_GPG_PUBLIC_KEY`: llave pública GPG (formato ASCII armado) con la que se cifra el volcado. La llave privada se guarda fuera de GitHub, en poder del administrador.
+
+El repositorio es público, así que el flujo nunca sube un volcado sin cifrar. Mientras falte alguno de los dos secretos, el flujo omite el respaldo y deja un aviso en la ejecución en lugar de fallar.
+
+Para restaurar un respaldo descargado desde GitHub, primero descífrelo con la llave privada:
+
+```bash
+gpg --output colmenapp-<fecha>.sql.gz --decrypt colmenapp-<fecha>.sql.gz.gpg
+make restore FILE=colmenapp-<fecha>.sql.gz
+```
 
 ### 4.2 Manual o por cron en el servidor
 
