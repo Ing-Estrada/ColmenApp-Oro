@@ -53,6 +53,17 @@ const baseRegistro = z.object({
   coordenadas: esquemaCoordenadas.optional(),
   /** Momento en que el dispositivo guardó el dato localmente, para auditoría. */
   capturadoEn: z.string().datetime({ offset: true }),
+  /**
+   * Apicultor que acompañó la visita (tabla 6 del formulario: «Visita
+   * realizada por» y «Realizado por»; tabla 13, situación 1: «visita de
+   * diagnóstico con otro apicultor»). Quien registra ya queda asentado con
+   * su usuario; aquí va el nombre de la otra persona, si la hubo.
+   */
+  acompanante: z
+    .string()
+    .trim()
+    .max(120, 'El nombre del acompañante no puede superar 120 caracteres')
+    .optional(),
 });
 
 // ─── RF-01 · Visita de diagnóstico ───────────────────────────────────────────
@@ -177,6 +188,13 @@ export type RegistroCampo = z.infer<typeof esquemaRegistroCampo>;
 
 // ─── RF-04 · Consulta y filtrado ─────────────────────────────────────────────
 
+/** Límite numérico opcional de un filtro; llega como texto en la URL. */
+const numeroFiltro = z.coerce
+  .number({ invalid_type_error: 'El límite debe ser un número' })
+  .min(0, 'El límite no puede ser negativo')
+  .max(100_000)
+  .optional();
+
 export const esquemaFiltroRegistros = z.object({
   apiarioId: z.string().uuid().optional(),
   colmenaId: z.string().uuid().optional(),
@@ -184,6 +202,17 @@ export const esquemaFiltroRegistros = z.object({
   desde: z.string().datetime({ offset: true }).optional(),
   hasta: z.string().datetime({ offset: true }).optional(),
   registradoPorId: z.string().uuid().optional(),
+  /**
+   * Filtros numéricos (tabla 13, situación 2: «filtrar información numérica
+   * de las colmenas»). Se aplican sobre el valor VIGENTE, con las
+   * correcciones incluidas, y cada uno restringe al tipo que tiene ese dato.
+   */
+  cuadrosMin: numeroFiltro,
+  cuadrosMax: numeroFiltro,
+  kgMin: numeroFiltro,
+  kgMax: numeroFiltro,
+  dosisMin: numeroFiltro,
+  dosisMax: numeroFiltro,
   pagina: z.coerce.number().int().min(1).default(1),
   porPagina: z.coerce.number().int().min(1).max(LIMITES.paginaMaxima).default(50),
   orden: z.enum(['fechaEvento', 'creadoEn']).default('fechaEvento'),

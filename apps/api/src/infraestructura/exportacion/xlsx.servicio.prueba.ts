@@ -29,6 +29,7 @@ const CONTENIDO: ContenidoExportacion = {
       latitud: 2.1986,
       longitud: -75.9797,
       registradoPor: 'Apicultor Registrador',
+      acompanante: 'Julián Pérez',
       enmendado: false,
     },
   ],
@@ -42,6 +43,7 @@ const CONTENIDO: ContenidoExportacion = {
       tipoMiel: 'MULTIFLORAL',
       notas: null,
       registradoPor: 'Apicultor Registrador',
+      acompanante: null,
       enmendado: true,
     },
     {
@@ -53,6 +55,7 @@ const CONTENIDO: ContenidoExportacion = {
       tipoMiel: null,
       notas: null,
       registradoPor: 'Apicultor Registrador',
+      acompanante: null,
       enmendado: false,
     },
   ],
@@ -68,6 +71,7 @@ const CONTENIDO: ContenidoExportacion = {
       diasRetiro: 14,
       notas: null,
       registradoPor: 'Apicultor Registrador',
+      acompanante: null,
       enmendado: false,
     },
   ],
@@ -128,9 +132,16 @@ describe('RF-08 · exportación a XLSX', () => {
 
   it('señala los registros enmendados sin ocultar el original', () => {
     const hoja = libro.getWorksheet('Cosecha');
-    expect(hoja?.getRow(2).getCell(9).value).toBe('Sí');
-    const sinEnmienda = hoja?.getRow(3).getCell(9).value;
+    expect(hoja?.getRow(2).getCell(10).value).toBe('Sí');
+    const sinEnmienda = hoja?.getRow(3).getCell(10).value;
     expect(sinEnmienda === null || sinEnmienda === '' || sinEnmienda === undefined).toBe(true);
+  });
+
+  it('incluye al acompañante de la visita junto a quien registró', () => {
+    const hoja = libro.getWorksheet('Datos básicos');
+    const encabezados = hoja?.getRow(1).values as string[];
+    expect(encabezados).toContain('Acompañante');
+    expect(hoja?.getRow(2).getCell(13).value).toBe('Julián Pérez');
   });
 
   it('formatea las coordenadas con seis decimales', () => {

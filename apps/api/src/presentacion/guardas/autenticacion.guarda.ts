@@ -1,13 +1,15 @@
 import {
   type CanActivate,
   type ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { autorizacionVigente } from '@colmenapp/shared';
 import { Reflector } from '@nestjs/core';
 import { TokensServicio } from '../../infraestructura/autenticacion/tokens.servicio';
 import { PrismaServicio } from '../../infraestructura/prisma/prisma.servicio';
-import { CLAVE_PUBLICA } from '../decoradores/publica.decorador';
+import { CLAVE_PUBLICA, CLAVE_SIN_AUTORIZACION_DATOS } from '../decoradores/publica.decorador';
 import { type PeticionAutenticada, extraerBearer } from '../peticion';
 
 /**
@@ -49,6 +51,7 @@ export class AutenticacionGuarda implements CanActivate {
         rol: true,
         activo: true,
         versionSesion: true,
+        autorizacionDatosVersion: true,
       },
     });
 
@@ -61,7 +64,20 @@ export class AutenticacionGuarda implements CanActivate {
       usuario: usuario.usuario,
       nombreCompleto: usuario.nombreCompleto,
       rol: usuario.rol,
+      autorizacionDatosVigente: autorizacionVigente(usuario.autorizacionDatosVersion),
     };
+
+    if (!peticion.usuario.autorizacionDatosVigente) {
+      const permitida = this.reflector.getAllAndOverride<boolean | undefined>(
+        CLAVE_SIN_AUTORIZACION_DATOS,
+        [contexto.getHandler(), contexto.getClass()],
+      );
+      if (!permitida) {
+        throw new ForbiddenException(
+          'Lea y acepte la autorización de datos personales para continuar.',
+        );
+      }
+    }
     return true;
   }
 }

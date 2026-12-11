@@ -91,6 +91,7 @@ export const esquemaSesion = z.object({
     usuario: z.string(),
     nombreCompleto: z.string(),
     rol: z.enum(ROLES),
+    autorizacionDatosVigente: z.boolean(),
   }),
 });
 
@@ -109,6 +110,8 @@ export type Sesion = z.infer<typeof esquemaSesion>;
  */
 export const PERMISOS = {
   'registro:crear': ['REGISTRADOR'],
+  // Tabla 6, fila 1: en la visita inicial el registrador marca las colmenas.
+  'colmena:marcar-en-campo': ['REGISTRADOR'],
   'registro:leer': ['REGISTRADOR', 'ADMINISTRADOR'],
   'registro:enmendar': ['REGISTRADOR'],
   'registro:modificar': [],

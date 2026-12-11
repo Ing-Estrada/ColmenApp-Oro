@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { esquemaColmenaCampo } from './colmenas-campo.js';
 import { esquemaEnmienda } from './enmiendas.js';
 import { esquemaRegistroCampo } from './registros.js';
 
@@ -19,7 +20,13 @@ import { esquemaRegistroCampo } from './registros.js';
  *     el reenvío, que la idempotencia absorbe.
  */
 
+/**
+ * Operaciones del lote. Una colmena marcada en campo viaja antes que los
+ * registros que se hicieron sobre ella, y una corrección después de su
+ * original: el cliente arma el lote en ese orden.
+ */
 export const esquemaElementoLote = z.discriminatedUnion('operacion', [
+  z.object({ operacion: z.literal('CREAR_COLMENA'), datos: esquemaColmenaCampo }),
   z.object({ operacion: z.literal('CREAR_REGISTRO'), datos: esquemaRegistroCampo }),
   z.object({ operacion: z.literal('ENMENDAR_REGISTRO'), datos: esquemaEnmienda }),
 ]);

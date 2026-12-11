@@ -17,3 +17,10 @@ export const esquemaFiltroProductividad = z.object({
 });
 
 export type FiltroProductividad = z.infer<typeof esquemaFiltroProductividad>;
+
+/** Objetivo 1 del cliente · necesidades por apiario, de uno o de todos. */
+export const esquemaFiltroNecesidades = z.object({
+  apiarioId: z.string().uuid().optional(),
+});
+
+export type FiltroNecesidades = z.infer<typeof esquemaFiltroNecesidades>;

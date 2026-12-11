@@ -7,6 +7,8 @@ import {
   type UsuarioSesion,
   type ValoresRegistro,
   aplicarCorrecciones,
+  cumpleFiltroNumerico,
+  tieneFiltroNumerico,
 } from '@colmenapp/shared';
 import { AuditoriaServicio } from '../../infraestructura/auditoria/auditoria.servicio';
 import {
@@ -62,6 +64,7 @@ export class RegistrosConsulta {
   ) {}
 
   async listar(filtro: FiltroRegistros): Promise<Pagina<RegistroVista>> {
+    if (tieneFiltroNumerico(filtro)) return this.listarConFiltroNumerico(filtro);
     const where = this.condiciones(filtro);
     const [total, registros] = await Promise.all([
       this.prisma.registroCampo.count({ where }),
@@ -83,6 +86,29 @@ export class RegistrosConsulta {
   }
 
   /**
+   * Con filtros numéricos (RF-04) el límite se compara con el valor VIGENTE,
+   * que puede venir de una corrección y no está en la columna original. Por
+   * eso se filtra en memoria lo que cumple las demás condiciones; a la escala
+   * del cliente (200 colmenas, un año de datos) son unos pocos miles de filas.
+   */
+  private async listarConFiltroNumerico(filtro: FiltroRegistros): Promise<Pagina<RegistroVista>> {
+    const candidatos = await this.prisma.registroCampo.findMany({
+      where: this.condiciones(filtro),
+      include: INCLUIR_REGISTRO,
+      orderBy: { [filtro.orden]: filtro.direccion },
+      take: MAXIMO_FILAS_EXPORTACION,
+    });
+    const cumplen = candidatos.filter((r) => cumpleFiltroNumerico(valoresVigentes(r), filtro));
+    const inicio = (filtro.pagina - 1) * filtro.porPagina;
+    return {
+      total: cumplen.length,
+      pagina: filtro.pagina,
+      porPagina: filtro.porPagina,
+      elementos: cumplen.slice(inicio, inicio + filtro.porPagina).map((r) => this.aVista(r)),
+    };
+  }
+
+  /**
    * Un registro por el identificador que le dio el dispositivo. Es el que
    * conoce la PWA, también para los registros que aún no ha visto el servidor.
    */
@@ -100,12 +126,14 @@ export class RegistrosConsulta {
     autor: UsuarioSesion,
     contexto: ContextoPeticion,
   ): Promise<{ archivo: Buffer; nombre: string }> {
-    const registros = await this.prisma.registroCampo.findMany({
-      where: this.condiciones(filtro),
-      include: INCLUIR_REGISTRO,
-      orderBy: { fechaEvento: 'asc' },
-      take: MAXIMO_FILAS_EXPORTACION,
-    });
+    const registros = (
+      await this.prisma.registroCampo.findMany({
+        where: this.condiciones(filtro),
+        include: INCLUIR_REGISTRO,
+        orderBy: { fechaEvento: 'asc' },
+        take: MAXIMO_FILAS_EXPORTACION,
+      })
+    ).filter((r) => cumpleFiltroNumerico(valoresVigentes(r), filtro));
 
     const fechas = registros.map((r) => r.fechaEvento.getTime());
     const desde = filtro.desde
@@ -131,6 +159,7 @@ export class RegistrosConsulta {
         colmena: r.colmena.codigo,
         notas: v.notas,
         registradoPor: r.registradoPor.nombreCompleto,
+        acompanante: r.acompanante,
         enmendado: r.enmiendas.length > 0,
       };
 
@@ -179,6 +208,12 @@ export class RegistrosConsulta {
           tipo: filtro.tipo,
           desde: filtro.desde,
           hasta: filtro.hasta,
+          cuadrosMin: filtro.cuadrosMin,
+          cuadrosMax: filtro.cuadrosMax,
+          kgMin: filtro.kgMin,
+          kgMax: filtro.kgMax,
+          dosisMin: filtro.dosisMin,
+          dosisMax: filtro.dosisMax,
         },
       },
       ...contexto,
@@ -240,6 +275,7 @@ export class RegistrosConsulta {
       apiarioNombre: r.colmena.apiario.nombre,
       registradoPor: r.registradoPor.nombreCompleto,
       registradoPorId: r.registradoPorId,
+      acompanante: r.acompanante,
       enmiendas: r.enmiendas.length,
       correcciones: r.enmiendas.map((e, i) => ({
         id: e.id,

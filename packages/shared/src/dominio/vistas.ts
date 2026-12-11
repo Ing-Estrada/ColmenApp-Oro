@@ -29,6 +29,8 @@ export interface UsuarioSesion {
   readonly usuario: string;
   readonly nombreCompleto: string;
   readonly rol: Rol;
+  /** Aceptó la versión vigente de la autorización de datos personales (Ley 1581). */
+  readonly autorizacionDatosVigente: boolean;
 }
 
 export interface ApiarioVista {
@@ -99,6 +101,7 @@ export interface RegistroVista {
   readonly apiarioNombre: string;
   readonly registradoPor: string;
   readonly registradoPorId: string;
+  readonly acompanante: string | null;
   readonly enmiendas: number;
   readonly correcciones: CorreccionVista[];
   readonly latitud: number | null;
@@ -234,4 +237,29 @@ export interface ReporteProductividadVista {
   readonly totalKg: number;
   readonly colmenasConCosecha: number;
   readonly colmenas: ProductividadColmenaVista[];
+}
+
+// ─── Necesidades por apiario (objetivo 1 del cliente) ───────────────────────
+
+/** Una necesidad y las colmenas que la tienen, según su último diagnóstico. */
+export interface NecesidadVista {
+  readonly necesidad: string;
+  /** `faltante`: lo anotó el registrador; `alimentacion`: reservas escasas o nulas. */
+  readonly origen: 'faltante' | 'alimentacion';
+  readonly colmenas: string[];
+}
+
+export interface NecesidadesApiarioVista {
+  readonly apiarioId: string;
+  readonly apiarioNombre: string;
+  readonly colmenasActivas: number;
+  readonly colmenasConDiagnostico: number;
+  /** Fecha del diagnóstico más antiguo que se usó, para saber qué tan viejo es el dato. */
+  readonly diagnosticoMasAntiguo: string | null;
+  readonly necesidades: NecesidadVista[];
+}
+
+export interface ReporteNecesidadesVista {
+  readonly generadoEn: string;
+  readonly apiarios: NecesidadesApiarioVista[];
 }

@@ -1,13 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
+  type ColmenaCampo,
   type ElementoLote,
   type Enmienda,
+  ORIGEN_COLMENA_CAMPO,
   type LoteSincronizacion,
   type RegistroCampo,
   type RespuestaSincronizacion,
   aplicarCorrecciones,
   coordenadaEsVerosimil,
+  evaluarVentanaCorreccion,
   validarCorreccion,
 } from '@colmenapp/shared';
 import { valoresDeFila } from '../registros/valores-registro';
@@ -97,10 +100,15 @@ export class SincronizarLoteCasoUso {
                   where: { idCliente },
                   select: { id: true },
                 })
-              : await this.prisma.registroCampo.findUnique({
-                  where: { idCliente },
-                  select: { id: true },
-                });
+              : elemento.operacion === 'CREAR_COLMENA'
+                ? await this.prisma.colmena.findUnique({
+                    where: { id: idCliente },
+                    select: { id: true },
+                  })
+                : await this.prisma.registroCampo.findUnique({
+                    where: { idCliente },
+                    select: { id: true },
+                  });
           resultados.push({
             idCliente,
             resultado: 'DUPLICADO',
@@ -168,9 +176,22 @@ export class SincronizarLoteCasoUso {
     if (elemento.operacion === 'ENMENDAR_REGISTRO') {
       return this.persistirEnmienda(elemento.datos, actor);
     }
+    if (elemento.operacion === 'CREAR_COLMENA') {
+      return this.persistirColmena(elemento.datos, actor);
+    }
 
     const datos = elemento.datos;
     const coordenadas = datos.coordenadas;
+
+    // Reenvío de un registro ya recibido. Se consulta antes de insertar en
+    // lugar de esperar la violación de unicidad, que dentro de una
+    // transacción la invalidaría; la violación sigue cubierta más abajo para
+    // el caso de dos envíos simultáneos.
+    const previo = await this.prisma.registroCampo.findUnique({
+      where: { idCliente: datos.idCliente },
+      select: { id: true },
+    });
+    if (previo) throw new ElementoYaRecibido(previo.id);
 
     // La verosimilitud se evalúa aquí y no en el cliente: es una regla del
     // servidor y debe quedar asentada junto al dato. Un punto improbable NO
@@ -191,6 +212,7 @@ export class SincronizarLoteCasoUso {
         precisionMetros: coordenadas?.precisionMetros ?? null,
         ubicacionVerosimil,
         notas: datos.notas ?? null,
+        acompanante: datos.acompanante || null,
         ...this.camposDelTipo(datos),
       },
       select: { id: true },
@@ -231,6 +253,13 @@ export class SincronizarLoteCasoUso {
     if (original.registradoPorId !== actor.id) {
       throw new RechazoElemento('Solo quien hizo el registro puede corregirlo.');
     }
+    // Tabla 5 del formulario: lo anotado en una visita previa no se modifica.
+    const ventana = evaluarVentanaCorreccion({
+      fechaEventoOriginal: original.fechaEvento,
+      capturadaEn: datos.capturadoEn,
+      recibidaEn: new Date(),
+    });
+    if (!ventana.permitida) throw new RechazoElemento(ventana.mensaje);
 
     const vigentes = aplicarCorrecciones(valoresDeFila(original), original.enmiendas).valores;
     const resultado = validarCorreccion(vigentes, datos.correcciones);
@@ -262,6 +291,86 @@ export class SincronizarLoteCasoUso {
     });
 
     return enmienda.id;
+  }
+
+  /**
+   * Colmena marcada en la visita inicial (RF-01, tabla 6 fila 1).
+   *
+   * El id lo pone el teléfono (`idCliente`) para que los registros hechos
+   * sobre la colmena antes de sincronizar ya la referencien. Si el código
+   * rotulado ya existe en otra colmena, se rechaza con un motivo claro: dos
+   * colmenas con el mismo rótulo romperían la trazabilidad.
+   */
+  private async persistirColmena(datos: ColmenaCampo, actor: Actor): Promise<string> {
+    const previa = await this.prisma.colmena.findUnique({
+      where: { id: datos.idCliente },
+      select: { id: true },
+    });
+    if (previa) throw new ElementoYaRecibido(previa.id);
+
+    const apiario = await this.prisma.apiario.findUnique({
+      where: { id: datos.apiarioId },
+      select: { activo: true },
+    });
+    if (!apiario?.activo) {
+      throw new RechazoElemento(
+        'El apiario de esta colmena no existe o fue desactivado. Consulte al administrador.',
+      );
+    }
+
+    const mismoCodigo = await this.prisma.colmena.findUnique({
+      where: { codigo: datos.codigo },
+      select: { id: true },
+    });
+    if (mismoCodigo) {
+      throw new RechazoElemento(
+        `Ya existe una colmena con el código ${datos.codigo}. Revise el rótulo y márquela de nuevo con otro código.`,
+      );
+    }
+
+    try {
+      await this.prisma.colmena.create({
+        data: {
+          id: datos.idCliente,
+          codigo: datos.codigo,
+          apiarioId: datos.apiarioId,
+          estado: 'ACTIVA',
+          latitud: datos.coordenadas?.latitud ?? null,
+          longitud: datos.coordenadas?.longitud ?? null,
+          instaladaEn: null,
+          origen: ORIGEN_COLMENA_CAMPO,
+          notas: datos.notas || null,
+        },
+        select: { id: true },
+      });
+    } catch (error) {
+      // Dos teléfonos marcaron el mismo código casi a la vez.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === VIOLACION_UNICIDAD
+      ) {
+        const ahora = await this.prisma.colmena.findUnique({
+          where: { id: datos.idCliente },
+          select: { id: true },
+        });
+        if (ahora) throw new ElementoYaRecibido(ahora.id);
+        throw new RechazoElemento(`Ya existe una colmena con el código ${datos.codigo}.`);
+      }
+      throw error;
+    }
+
+    await this.auditoria.asentar({
+      actorId: actor.id,
+      accion: 'CREACION',
+      entidad: 'colmena',
+      entidadId: datos.idCliente,
+      direccionIp: actor.direccionIp,
+      agenteUsuario: actor.agenteUsuario,
+      detalle: { codigo: datos.codigo, origen: 'campo' },
+      payload: datos,
+    });
+
+    return datos.idCliente;
   }
 
   /**

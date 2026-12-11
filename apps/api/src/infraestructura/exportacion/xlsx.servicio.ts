@@ -35,6 +35,8 @@ export interface FilaDiagnostico {
   readonly latitud: number | null;
   readonly longitud: number | null;
   readonly registradoPor: string;
+  /** Apicultor que acompañó la visita, si lo hubo. */
+  readonly acompanante: string | null;
   readonly enmendado: boolean;
 }
 
@@ -47,6 +49,8 @@ export interface FilaCosecha {
   readonly tipoMiel: keyof typeof ETIQUETAS.tipoMiel | null;
   readonly notas: string | null;
   readonly registradoPor: string;
+  /** Apicultor que acompañó la visita, si lo hubo. */
+  readonly acompanante: string | null;
   readonly enmendado: boolean;
 }
 
@@ -61,6 +65,8 @@ export interface FilaSanidad {
   readonly diasRetiro: number | null;
   readonly notas: string | null;
   readonly registradoPor: string;
+  /** Apicultor que acompañó la visita, si lo hubo. */
+  readonly acompanante: string | null;
   readonly enmendado: boolean;
 }
 
@@ -145,6 +151,7 @@ export class XlsxServicio {
       ['Notas', 40],
       ['Coordenadas', 24],
       ['Registrado por', 24],
+      ['Acompañante', 24],
       ['Enmendado', 12],
     ]);
 
@@ -164,6 +171,7 @@ export class XlsxServicio {
           ? formatearCoordenadas({ latitud: f.latitud, longitud: f.longitud })
           : '',
         f.registradoPor,
+        f.acompanante ?? '',
         f.enmendado ? 'Sí' : '',
       ]);
     }
@@ -181,6 +189,7 @@ export class XlsxServicio {
       ['Tipo de miel', 20],
       ['Notas', 40],
       ['Registrado por', 24],
+      ['Acompañante', 24],
       ['Enmendado', 12],
     ]);
 
@@ -194,6 +203,7 @@ export class XlsxServicio {
         f.tipoMiel ? ETIQUETAS.tipoMiel[f.tipoMiel] : '',
         f.notas ?? '',
         f.registradoPor,
+        f.acompanante ?? '',
         f.enmendado ? 'Sí' : '',
       ]);
     }
@@ -225,6 +235,7 @@ export class XlsxServicio {
       ['Días de retiro', 14],
       ['Notas', 40],
       ['Registrado por', 24],
+      ['Acompañante', 24],
       ['Enmendado', 12],
     ]);
 
@@ -240,6 +251,7 @@ export class XlsxServicio {
         f.diasRetiro ?? '',
         f.notas ?? '',
         f.registradoPor,
+        f.acompanante ?? '',
         f.enmendado ? 'Sí' : '',
       ]);
     }

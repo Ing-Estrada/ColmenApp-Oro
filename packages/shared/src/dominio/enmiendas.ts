@@ -346,3 +346,87 @@ export function describirCambio(cambio: CambioCampo): string {
     `${describirValor(cambio.campo, cambio.anterior)} → ${describirValor(cambio.campo, cambio.nuevo)}`
   );
 }
+
+// ─── Ventana de corrección ───────────────────────────────────────────────────
+
+/**
+ * Cuándo se puede corregir un registro.
+ *
+ * La tabla 5 del formulario dice que el registrador NO debe poder «modificar
+ * las acciones y observaciones que se anotaron de una visita previa». Por eso
+ * la corrección vale solo durante la misma visita: el mismo día de calendario
+ * en Colombia que la fecha del registro. Lo de una visita anterior queda como
+ * se anotó; si cambió algo, se hace un registro nuevo.
+ *
+ * El día se cuenta en la hora de Colombia porque un registro de las 7 p. m.
+ * en Bogotá ya es del día siguiente en UTC.
+ */
+export const VENTANA_CORRECCION = {
+  zonaHoraria: 'America/Bogota',
+  /**
+   * Una corrección hecha sin señal puede llegar al servidor días después.
+   * Pasado este plazo entre la captura y la recepción, el servidor la manda a
+   * revisión: la fecha de captura la pone el teléfono y no se puede verificar.
+   */
+  diasMaximosParaRecibir: 7,
+  /** Tolerancia al reloj del teléfono adelantado. */
+  minutosRelojAdelantado: 10,
+} as const;
+
+const formatoDia = new Intl.DateTimeFormat('en-CA', {
+  timeZone: VENTANA_CORRECCION.zonaHoraria,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Día de calendario en Colombia, como AAAA-MM-DD. */
+export function diaEnColombia(fecha: Date | string): string {
+  return formatoDia.format(typeof fecha === 'string' ? new Date(fecha) : fecha);
+}
+
+export type ResultadoVentanaCorreccion =
+  { readonly permitida: true } | { readonly permitida: false; readonly mensaje: string };
+
+export const MENSAJE_VISITA_PREVIA =
+  'Lo anotado en una visita previa no se puede corregir. Si algo cambió, haga un registro nuevo.';
+
+/**
+ * Evalúa si una corrección cae dentro de la visita del registro original.
+ *
+ * - `fechaEventoOriginal`: fecha de la visita del registro que se corrige.
+ * - `capturadaEn`: momento en que se hizo la corrección en el teléfono.
+ * - `recibidaEn`: solo en el servidor, cuándo llegó; acota cuánto se puede
+ *   confiar en la fecha que reporta el teléfono.
+ */
+export function evaluarVentanaCorreccion(entrada: {
+  fechaEventoOriginal: Date | string;
+  capturadaEn: Date | string;
+  recibidaEn?: Date | undefined;
+}): ResultadoVentanaCorreccion {
+  const original = new Date(entrada.fechaEventoOriginal);
+  const capturada = new Date(entrada.capturadaEn);
+
+  if (diaEnColombia(capturada) !== diaEnColombia(original)) {
+    return { permitida: false, mensaje: MENSAJE_VISITA_PREVIA };
+  }
+
+  if (entrada.recibidaEn) {
+    const adelanto = capturada.getTime() - entrada.recibidaEn.getTime();
+    if (adelanto > VENTANA_CORRECCION.minutosRelojAdelantado * 60_000) {
+      return {
+        permitida: false,
+        mensaje: 'La hora del teléfono está adelantada. Ajuste la hora y corrija de nuevo.',
+      };
+    }
+    const demora = entrada.recibidaEn.getTime() - capturada.getTime();
+    if (demora > VENTANA_CORRECCION.diasMaximosParaRecibir * 86_400_000) {
+      return {
+        permitida: false,
+        mensaje: `La corrección llegó más de ${String(VENTANA_CORRECCION.diasMaximosParaRecibir)} días después de hecha y no se puede verificar. Consulte al administrador.`,
+      };
+    }
+  }
+
+  return { permitida: true };
+}

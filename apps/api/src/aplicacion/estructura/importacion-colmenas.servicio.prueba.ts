@@ -17,6 +17,7 @@ const ADMIN: UsuarioSesion = {
   usuario: 'admin',
   nombreCompleto: 'Apicultor Administrador',
   rol: 'ADMINISTRADOR',
+  autorizacionDatosVigente: true,
 };
 
 function servicio() {

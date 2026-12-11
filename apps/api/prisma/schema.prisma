@@ -39,6 +39,9 @@ model Usuario {
   contrasenaHash String   @map("contrasena_hash") @db.VarChar(255)
   // Al incrementarse, invalida todos los tokens emitidos antes del cambio.
   versionSesion  Int      @default(0) @map("version_sesion")
+  /// Ley 1581 de 2012, art. 9: prueba de la autorización previa del titular.
+  autorizacionDatosEn      DateTime? @map("autorizacion_datos_en") @db.Timestamptz(3)
+  autorizacionDatosVersion String?   @map("autorizacion_datos_version") @db.VarChar(20)
   activo         Boolean  @default(true)
   ultimoAccesoEn DateTime? @map("ultimo_acceso_en") @db.Timestamptz(3)
   creadoEn       DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
@@ -235,6 +238,9 @@ model RegistroCampo {
   ubicacionVerosimil Boolean? @map("ubicacion_verosimil")
 
   notas String? @db.Text
+
+  /// Apicultor que acompañó la visita (tabla 6 del formulario).
+  acompanante String? @db.VarChar(120)
 
   // DIAGNOSTICO
   estadoCamaraCria EstadoCamaraCria? @map("estado_camara_cria")

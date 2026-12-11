@@ -13,10 +13,12 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import {
+  type AceptarAutorizacion,
   type CambiarContrasena,
   type Credenciales,
   type Sesion,
   type UsuarioSesion,
+  esquemaAceptarAutorizacion,
   esquemaCambiarContrasena,
   esquemaCredenciales,
 } from '@colmenapp/shared';
@@ -30,7 +32,7 @@ import {
   type Configuracion,
   cargarConfiguracion,
 } from '../../configuracion/configuracion';
-import { Publica } from '../decoradores/publica.decorador';
+import { Publica, SinAutorizacionDatos } from '../decoradores/publica.decorador';
 import { UsuarioActual } from '../decoradores/usuario-actual.decorador';
 import { contextoDe, leerCookie } from '../peticion';
 
@@ -106,6 +108,7 @@ export class AutenticacionControlador {
   /** Cambio de la propia contraseña; devuelve una sesión nueva para este dispositivo. */
   @Post('cambiar-contrasena')
   @ApiBearerAuth()
+  @SinAutorizacionDatos()
   @HttpCode(200)
   @Throttle({
     default: {
@@ -129,8 +132,22 @@ export class AutenticacionControlador {
 
   @Get('yo')
   @ApiBearerAuth()
+  @SinAutorizacionDatos()
   yo(@UsuarioActual() usuario: UsuarioSesion): UsuarioSesion {
     return usuario;
+  }
+
+  /** Aceptación de la autorización de datos personales (Ley 1581, art. 9). */
+  @Post('autorizacion-datos')
+  @ApiBearerAuth()
+  @HttpCode(200)
+  @SinAutorizacionDatos()
+  aceptarAutorizacionDatos(
+    @Body(new ZodValidacionPipe(esquemaAceptarAutorizacion)) _datos: AceptarAutorizacion,
+    @UsuarioActual() usuario: UsuarioSesion,
+    @Req() peticion: Request,
+  ): Promise<UsuarioSesion> {
+    return this.autenticacion.aceptarAutorizacionDatos(usuario, contextoDe(peticion));
   }
 
   private entregar(resultado: ResultadoSesion, respuesta: Response): Sesion {

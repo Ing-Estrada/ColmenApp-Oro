@@ -1,7 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { hash, verify } from 'argon2';
-import type { CambiarContrasena, Credenciales, Sesion, UsuarioSesion } from '@colmenapp/shared';
+import {
+  AUTORIZACION_DATOS,
+  type CambiarContrasena,
+  type Credenciales,
+  type Sesion,
+  type UsuarioSesion,
+  autorizacionVigente,
+} from '@colmenapp/shared';
 import { AuditoriaServicio } from '../../infraestructura/auditoria/auditoria.servicio';
 import { TokensServicio } from '../../infraestructura/autenticacion/tokens.servicio';
 import { PrismaServicio } from '../../infraestructura/prisma/prisma.servicio';
@@ -200,6 +207,38 @@ export class AutenticacionServicio {
     return this.abrirSesion(actualizado);
   }
 
+  /**
+   * Autorización para el tratamiento de datos personales (Ley 1581, art. 9).
+   * Queda la versión aceptada y el momento en el usuario, y el hecho en la
+   * bitácora, para poder probarla después.
+   */
+  async aceptarAutorizacionDatos(
+    usuario: UsuarioSesion,
+    contexto: ContextoPeticion,
+  ): Promise<UsuarioSesion> {
+    const aceptadaEn = new Date();
+    await this.prisma.usuario.update({
+      where: { id: usuario.id },
+      data: {
+        autorizacionDatosEn: aceptadaEn,
+        autorizacionDatosVersion: AUTORIZACION_DATOS.version,
+      },
+    });
+    await this.auditoria.asentar({
+      actorId: usuario.id,
+      accion: 'ACTUALIZACION',
+      entidad: 'usuario',
+      entidadId: usuario.id,
+      detalle: {
+        motivo: 'autorizacion_datos_personales',
+        version: AUTORIZACION_DATOS.version,
+        aceptadaEn: aceptadaEn.toISOString(),
+      },
+      ...contexto,
+    });
+    return { ...usuario, autorizacionDatosVigente: true };
+  }
+
   private async abrirSesion(
     usuario: {
       id: string;
@@ -207,6 +246,7 @@ export class AutenticacionServicio {
       nombreCompleto: string;
       rol: UsuarioSesion['rol'];
       versionSesion: number;
+      autorizacionDatosVersion: string | null;
     },
     dispositivoId: string | null = null,
   ): Promise<ResultadoSesion> {
@@ -242,6 +282,7 @@ export class AutenticacionServicio {
           usuario: usuario.usuario,
           nombreCompleto: usuario.nombreCompleto,
           rol: usuario.rol,
+          autorizacionDatosVigente: autorizacionVigente(usuario.autorizacionDatosVersion),
         },
       },
       refresco: { token: refresco.token, expiraEn: refresco.expiraEn },

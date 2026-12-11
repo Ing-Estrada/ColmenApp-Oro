@@ -10,6 +10,7 @@ import { CatalogoConsulta } from './aplicacion/catalogo/catalogo.consulta';
 import { EstructuraServicio } from './aplicacion/estructura/estructura.servicio';
 import { ImportacionColmenasServicio } from './aplicacion/estructura/importacion-colmenas.servicio';
 import { RegistrosConsulta } from './aplicacion/registros/registros.consulta';
+import { NecesidadesConsulta } from './aplicacion/reportes/necesidades.consulta';
 import { ProductividadConsulta } from './aplicacion/reportes/productividad.consulta';
 import { SincronizarLoteCasoUso } from './aplicacion/sincronizacion/sincronizar-lote.caso-uso';
 import { TareasServicio } from './aplicacion/tareas/tareas.servicio';
@@ -101,6 +102,7 @@ const config = cargarConfiguracion();
     ImportacionColmenasServicio,
     UsuariosServicio,
     ProductividadConsulta,
+    NecesidadesConsulta,
     // El orden importa: límite de peticiones, luego identidad, luego permiso.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AutenticacionGuarda },
