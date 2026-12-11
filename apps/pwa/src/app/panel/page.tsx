@@ -14,9 +14,18 @@ import { Aviso, PantallaCarga } from '@/componentes/estado';
 import { IconoDescarga, IconoLupa } from '@/componentes/iconos';
 import { ErrorApi, apiFetch, apiJson, consulta } from '@/lib/api';
 import { detallesDeVista, formatearDia, formatearFechaHora } from '@/lib/formato';
+import {
+  type ClaveRango,
+  RANGOS,
+  RANGOS_VACIOS,
+  type Rangos,
+  parametrosRango,
+  rangosActivos,
+  validarRangos,
+} from '@/lib/filtros-panel';
 import { type Periodo, aInstantes, bimestre, ultimosMeses } from '@/lib/periodos';
 
-interface Filtro {
+interface Filtro extends Rangos {
   apiarioId: string;
   colmenaId: string;
   tipo: TipoRegistro | '';
@@ -32,6 +41,7 @@ function parametros(f: Filtro) {
     colmenaId: f.colmenaId,
     tipo: f.tipo,
     ...aInstantes({ desde: f.desde, hasta: f.hasta }),
+    ...parametrosRango(f),
   };
 }
 
@@ -48,8 +58,10 @@ export default function PaginaRegistros() {
     apiarioId: '',
     colmenaId: '',
     tipo: '',
+    ...RANGOS_VACIOS,
     ...bimestre(0),
   });
+  const [erroresRango, setErroresRango] = useState<Partial<Record<ClaveRango, string>>>({});
   const [aplicado, setAplicado] = useState<Filtro>(filtro);
   const [pagina, setPagina] = useState(1);
   const [resultado, setResultado] = useState<Pagina<RegistroVista> | null>(null);
@@ -86,6 +98,12 @@ export default function PaginaRegistros() {
 
   const aplicar = (evento?: FormEvent) => {
     evento?.preventDefault();
+    const errores = validarRangos(filtro);
+    setErroresRango(errores);
+    if (Object.keys(errores).length > 0) {
+      document.getElementById(`rango-${Object.keys(errores)[0] ?? ''}-min`)?.focus();
+      return;
+    }
     setPagina(1);
     setAplicado({ ...filtro });
   };
@@ -229,6 +247,76 @@ export default function PaginaRegistros() {
             Buscar
           </button>
         </div>
+        <details className="filtros-rango" open={rangosActivos(filtro) > 0 || undefined}>
+          <summary>
+            Filtrar por cantidades
+            {rangosActivos(filtro) > 0 ? ` (${String(rangosActivos(filtro))} activos)` : ''}
+          </summary>
+          <p className="texto-suave">
+            Cada rango deja solo los registros de su tipo y usa los valores ya corregidos.
+          </p>
+          <div className="filtros">
+            {RANGOS.map((r) => {
+              const error = erroresRango[r.clave];
+              const idError = `rango-${r.clave}-error`;
+              return (
+                <fieldset
+                  key={r.clave}
+                  className="rango"
+                  aria-describedby={error ? idError : undefined}
+                >
+                  <legend>
+                    {r.etiqueta} ({r.unidad})
+                  </legend>
+                  <div className="fila">
+                    {(['Min', 'Max'] as const).map((extremo) => {
+                      const clave = `${r.clave}${extremo}` as const;
+                      return (
+                        <div key={extremo} className="etiqueta">
+                          <label htmlFor={`rango-${r.clave}-${extremo.toLowerCase()}`}>
+                            {extremo === 'Min' ? 'Desde' : 'Hasta'}
+                          </label>
+                          <input
+                            id={`rango-${r.clave}-${extremo.toLowerCase()}`}
+                            className="entrada"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            value={filtro[clave]}
+                            aria-invalid={error ? true : undefined}
+                            onChange={(e) => {
+                              setFiltro({ ...filtro, [clave]: e.target.value });
+                              setErroresRango((p) => ({ ...p, [r.clave]: undefined }));
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {error ? (
+                    <p id={idError} className="campo__error" role="alert">
+                      {error}
+                    </p>
+                  ) : null}
+                </fieldset>
+              );
+            })}
+          </div>
+          {rangosActivos(filtro) > 0 ? (
+            <button
+              type="button"
+              className="boton"
+              onClick={() => {
+                const nuevo = { ...filtro, ...RANGOS_VACIOS };
+                setFiltro(nuevo);
+                setErroresRango({});
+                setPagina(1);
+                setAplicado(nuevo);
+              }}
+            >
+              Quitar los rangos
+            </button>
+          ) : null}
+        </details>
       </form>
 
       {error ? (

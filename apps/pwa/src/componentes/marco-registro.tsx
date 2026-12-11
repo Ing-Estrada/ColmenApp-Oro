@@ -31,6 +31,7 @@ import { formatearFechaHoraCorta, formatearNumero } from '@/lib/formato';
 import { type EstadoUbicacion, useUbicacion } from '@/lib/gps';
 import { VIBRACION, vibrar } from '@/lib/hapticos';
 import { anotarDireccion, guardarDesplazamiento } from '@/lib/navegacion';
+import { CampoAcompanante, recordarAcompanante } from './campos';
 import { EnlaceCampo } from './enlace-campo';
 import { Esqueleto } from './esqueleto';
 import { Aviso, EstadoError, IndicadorEstado } from './estado';
@@ -484,13 +485,19 @@ export function FormularioRegistro({
   const [guardando, setGuardando] = useState(false);
   /** Guardado como registro o descartado: ya no hay borrador que anunciar. */
   const terminado = useRef(false);
-  const ultimos = useRef(valores);
-  ultimos.current = valores;
-  const conDatos = tieneDatos(valores);
+  // El acompañante es común a cosecha y sanidad: lo lleva el marco.
+  const [acompanante, setAcompanante] = useState(() => {
+    const previo = borrador.cargado?.valores['acompanante'];
+    return typeof previo === 'string' ? previo : '';
+  });
+  const conAcompanante = acompanante.trim() ? { ...valores, acompanante } : valores;
+  const ultimos = useRef(conAcompanante);
+  ultimos.current = conAcompanante;
+  const conDatos = tieneDatos(conAcompanante);
   const { guardarPronto, fijarCoordenadas } = borrador;
 
   // Guardado del borrador mientras se captura.
-  const firma = JSON.stringify(valores);
+  const firma = JSON.stringify(conAcompanante);
   useEffect(() => {
     if (terminado.current || !tieneDatos(ultimos.current)) return;
     guardarPronto(ultimos.current);
@@ -549,6 +556,7 @@ export function FormularioRegistro({
 
     const resultado = esquemaRegistroCampo.safeParse({
       ...campos,
+      ...(acompanante.trim() ? { acompanante: acompanante.trim() } : {}),
       tipo,
       idCliente: borrador.id,
       colmenaId: colmena.id,
@@ -565,6 +573,7 @@ export function FormularioRegistro({
     setGuardando(true);
     try {
       await borrador.completar(resultado.data);
+      recordarAcompanante(resultado.data.acompanante);
       terminado.current = true;
       setGuardado(resultado.data);
       window.scrollTo({ top: 0 });
@@ -630,6 +639,7 @@ export function FormularioRegistro({
             />
           </div>
           {children}
+          <CampoAcompanante valor={acompanante} alCambiar={setAcompanante} />
           {/* El resumen se actualiza al completar cada dato y desaparece solo. */}
           {intentoIncompleto && datosFaltantes > 0 ? (
             <Aviso tipo="error" rol="alert">

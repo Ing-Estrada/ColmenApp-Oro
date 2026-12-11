@@ -16,7 +16,14 @@ import {
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { DictadoNotas, GrupoOpciones, Pulsador, SeleccionMultiple } from '@/componentes/campos';
+import {
+  CampoAcompanante,
+  DictadoNotas,
+  GrupoOpciones,
+  Pulsador,
+  SeleccionMultiple,
+  recordarAcompanante,
+} from '@/componentes/campos';
 import { Esqueleto } from '@/componentes/esqueleto';
 import { Aviso } from '@/componentes/estado';
 import {
@@ -297,6 +304,7 @@ function PasosInspeccion({
     setGuardando(true);
     try {
       await borrador.completar(resultado.data);
+      recordarAcompanante(resultado.data.acompanante);
       terminado.current = true;
       setGuardado(resultado.data);
       window.scrollTo({ top: 0 });
@@ -470,6 +478,14 @@ function PasosInspeccion({
             valores={valores.faltantes ?? []}
             alCambiar={(faltantes) => {
               const nuevos = { ...valores, faltantes };
+              setValores(nuevos);
+              guardarPronto(nuevos as Record<string, unknown>, TOTAL_PASOS);
+            }}
+          />
+          <CampoAcompanante
+            valor={valores.acompanante ?? ''}
+            alCambiar={(acompanante) => {
+              const nuevos = { ...valores, acompanante };
               setValores(nuevos);
               guardarPronto(nuevos as Record<string, unknown>, TOTAL_PASOS);
             }}

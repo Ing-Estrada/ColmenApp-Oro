@@ -9,7 +9,12 @@ import { IconoCheck, IconoSincronizar, TAMANO_ICONO } from '@/componentes/iconos
 import { MarcoCampo } from '@/componentes/marco-campo';
 import { Protegida } from '@/componentes/protegida';
 import { obtenerTokenAcceso } from '@/lib/api';
-import { type EnmiendaLocal, type RegistroLocal, bdLocal } from '@/lib/bd-local';
+import {
+  type AltaColmenaLocal,
+  type EnmiendaLocal,
+  type RegistroLocal,
+  bdLocal,
+} from '@/lib/bd-local';
 import { descargarCatalogo } from '@/lib/catalogo';
 import { enviarAhora } from '@/lib/cola-sincronizacion';
 import { useEnLinea } from '@/lib/conexion';
@@ -67,6 +72,24 @@ function ElementoCorreccion({ enmienda, accion }: { enmienda: EnmiendaLocal; acc
   );
 }
 
+/** Una colmena marcada en campo que aún no confirma el servidor (RF-01). */
+function ElementoAlta({ alta, accion }: { alta: AltaColmenaLocal; accion?: ReactNode }) {
+  return (
+    <li className="tarjeta pila pila--compacta">
+      <div className="fila fila--extremos">
+        <strong>Colmena nueva · {alta.datos.codigo}</strong>
+        <span className="texto-suave">{formatearFechaHora(alta.datos.capturadoEn)}</span>
+      </div>
+      <p className="texto-suave">{alta.apiarioNombre}</p>
+      <IndicadorEstado estado={alta.estado} />
+      {alta.mensajeError && alta.estado === 'REQUIERE_REVISION' ? (
+        <p className="campo__error">Por qué: {alta.mensajeError}</p>
+      ) : null}
+      {accion}
+    </li>
+  );
+}
+
 /**
  * «Envíos»: la cola local observable (docs/05). Muestra lo que falta por
  * enviar y lo que el servidor rechazó. No hay opción de borrar: nada se
@@ -91,14 +114,15 @@ function Sincronizacion() {
   }, []);
 
   const datos = useLiveQuery(async () => {
-    const [registros, enmiendas, colmenas, ultima] = await Promise.all([
+    const [registros, enmiendas, altas, colmenas, ultima] = await Promise.all([
       bdLocal.registros.orderBy('creadoEn').reverse().toArray(),
       bdLocal.enmiendas.orderBy('creadoEn').reverse().toArray(),
+      bdLocal.altasColmena.orderBy('creadoEn').reverse().toArray(),
       bdLocal.colmenas.toArray(),
       bdLocal.metadatos.get('ultimaDescargaCatalogo'),
     ]);
     const codigos = new Map(colmenas.map((c) => [c.id, c.codigo]));
-    return { registros, enmiendas, codigos, ultima: ultima?.valor ?? null };
+    return { registros, enmiendas, altas, codigos, ultima: ultima?.valor ?? null };
   }, []);
 
   const enviar = async () => {
@@ -157,6 +181,13 @@ function Sincronizacion() {
       reintentarEn: Date.now(),
     });
 
+  const reintentarAlta = (idCliente: string) =>
+    bdLocal.altasColmena.update(idCliente, {
+      estado: 'PENDIENTE',
+      intentos: 0,
+      reintentarEn: Date.now(),
+    });
+
   const porEnviar =
     datos?.registros.filter((r) => r.estado === 'PENDIENTE' || r.estado === 'ENVIANDO') ?? [];
   const revision = datos?.registros.filter((r) => r.estado === 'REQUIERE_REVISION') ?? [];
@@ -165,8 +196,11 @@ function Sincronizacion() {
     datos?.enmiendas.filter((e) => e.estado === 'PENDIENTE' || e.estado === 'ENVIANDO') ?? [];
   const correccionesRevision =
     datos?.enmiendas.filter((e) => e.estado === 'REQUIERE_REVISION') ?? [];
-  const totalPendientes = porEnviar.length + correccionesPorEnviar.length;
-  const totalRevision = revision.length + correccionesRevision.length;
+  const altasPorEnviar =
+    datos?.altas.filter((a) => a.estado === 'PENDIENTE' || a.estado === 'ENVIANDO') ?? [];
+  const altasRevision = datos?.altas.filter((a) => a.estado === 'REQUIERE_REVISION') ?? [];
+  const totalPendientes = porEnviar.length + correccionesPorEnviar.length + altasPorEnviar.length;
+  const totalRevision = revision.length + correccionesRevision.length + altasRevision.length;
 
   return (
     <MarcoCampo
@@ -240,6 +274,21 @@ function Sincronizacion() {
                 causa, y reintente cuando el problema se haya resuelto o avise al administrador.
               </p>
               <ul className="lista-sin-estilo">
+                {altasRevision.map((a) => (
+                  <ElementoAlta
+                    key={a.idCliente}
+                    alta={a}
+                    accion={
+                      <button
+                        type="button"
+                        className="boton"
+                        onClick={() => void reintentarAlta(a.idCliente)}
+                      >
+                        Reintentar el envío
+                      </button>
+                    }
+                  />
+                ))}
                 {revision.map((r) => (
                   <ElementoRegistro
                     key={r.idCliente}
@@ -286,6 +335,9 @@ function Sincronizacion() {
               </EstadoVacio>
             ) : (
               <ul className="lista-sin-estilo">
+                {altasPorEnviar.map((a) => (
+                  <ElementoAlta key={a.idCliente} alta={a} />
+                ))}
                 {porEnviar.map((r) => (
                   <ElementoRegistro
                     key={r.idCliente}

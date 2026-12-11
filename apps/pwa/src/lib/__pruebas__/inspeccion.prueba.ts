@@ -78,12 +78,18 @@ describe('Inspección por pasos', () => {
         colmenaId: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
         iniciadoEn: inicio,
         coordenadas: null,
-        valores: { ...COMPLETO, faltantes: ['Tapa'], notas: '  revisar piso  ' },
+        valores: {
+          ...COMPLETO,
+          faltantes: ['Tapa'],
+          notas: '  revisar piso  ',
+          acompanante: ' Julián Pérez ',
+        },
       },
       new Date(),
     );
     expect(registro.fechaEvento).toBe(inicio);
     expect(registro.notas).toBe('revisar piso');
+    expect(registro.acompanante).toBe('Julián Pérez');
     expect(registro).not.toHaveProperty('coordenadas');
     expect(esquemaRegistroCampo.safeParse(registro).success).toBe(true);
   });

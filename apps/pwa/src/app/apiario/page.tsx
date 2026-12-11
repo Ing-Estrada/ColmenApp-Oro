@@ -8,6 +8,7 @@ import { EnlaceCampo } from '@/componentes/enlace-campo';
 import { Esqueleto } from '@/componentes/esqueleto';
 import { Aviso, EstadoError, EstadoVacio } from '@/componentes/estado';
 import { IconoCheck, IconoColmena, IconoFlecha, TAMANO_ICONO } from '@/componentes/iconos';
+import { MarcarColmena } from '@/componentes/marcar-colmena';
 import { MarcoCampo } from '@/componentes/marco-campo';
 import { Protegida } from '@/componentes/protegida';
 import { ListaTareas } from '@/componentes/tareas';
@@ -101,9 +102,10 @@ function Apiario() {
           titulo="Este apiario no tiene colmenas en el teléfono"
         >
           <p>
-            El administrador las agrega desde el panel; aparecen al actualizar el catálogo con
-            señal.
+            Si es la primera visita, marque cada colmena con el código que rotuló. Las que el
+            administrador agregue desde el panel aparecen al actualizar el catálogo con señal.
           </p>
+          <MarcarColmena apiarioId={id} apiarioNombre={nombre} variante="primario" />
         </EstadoVacio>
       ) : (
         <>
@@ -120,6 +122,7 @@ function Apiario() {
                 {visitadas} de {datos.colmenas.length} con registro hoy
               </span>
             </div>
+            <MarcarColmena apiarioId={id} apiarioNombre={nombre} />
             <div className="rejilla-colmenas">
               {datos.colmenas.map((c) => {
                 const hoyVisitada = visitadaHoy(c.id);

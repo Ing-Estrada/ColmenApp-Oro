@@ -9,6 +9,7 @@ const SESION = {
     usuario: 'registrador',
     nombreCompleto: 'Registrador de prueba',
     rol: 'REGISTRADOR',
+    autorizacionDatosVigente: true,
   },
 };
 

@@ -1485,12 +1485,7 @@ textarea.entrada--corta {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--color-esqueleto-brillo),
-    transparent
-  );
+  background: linear-gradient(90deg, transparent, var(--color-esqueleto-brillo), transparent);
   transform: translateX(-100%);
   animation: brillo var(--dur-brillo) var(--curva-estandar) infinite;
 }
@@ -2154,4 +2149,42 @@ textarea.entrada--corta {
   .barra-accion__fila--pares {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
+}
+
+/* Filtros por cantidades del panel (RF-J) */
+.filtros-rango {
+  display: grid;
+  gap: var(--esp-3);
+  border-top: var(--borde-grosor) solid var(--color-borde-suave);
+  padding-top: var(--esp-3);
+}
+
+.filtros-rango > summary {
+  min-height: var(--toque-min);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: var(--peso-medio);
+}
+
+.rango {
+  border: var(--borde-grosor) solid var(--color-borde-suave);
+  border-radius: var(--radio-m);
+  padding: var(--esp-2) var(--esp-3) var(--esp-3);
+  margin: 0;
+  min-width: 0;
+}
+
+.rango legend {
+  padding-inline: var(--esp-1);
+  font-weight: var(--peso-medio);
+}
+
+.rango .fila {
+  flex-wrap: nowrap;
+}
+
+.rango .etiqueta {
+  flex: 1;
+  min-width: 0;
 }

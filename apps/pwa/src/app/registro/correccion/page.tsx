@@ -16,6 +16,8 @@ import {
   describirValor,
   esquemaEnmienda,
   validarCorreccion,
+  MENSAJE_VISITA_PREVIA,
+  evaluarVentanaCorreccion,
 } from '@colmenapp/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useSearchParams } from 'next/navigation';
@@ -559,6 +561,19 @@ function Correccion() {
           Este registro lo hizo {elemento.registradoPor ?? 'otra persona'}. Si hay un error, avísele
           para que lo corrija.
         </p>
+      </Aviso>
+    );
+  } else if (
+    !evaluarVentanaCorreccion({
+      fechaEventoOriginal: elemento.fechaEvento,
+      capturadaEn: new Date(),
+    }).permitida
+  ) {
+    // RF-07: se corrige lo anotado en la misma visita; el servidor aplica la
+    // misma regla, esto solo evita llenar un formulario que sería rechazado.
+    contenido = (
+      <Aviso tipo="info" titulo="Este registro es de una visita anterior">
+        <p>{MENSAJE_VISITA_PREVIA}</p>
       </Aviso>
     );
   } else if (elemento.estado === 'REQUIERE_REVISION') {

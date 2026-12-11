@@ -1,6 +1,12 @@
 'use client';
 
-import { ETIQUETAS, type Pagina, type RegistroVista, describirCambio } from '@colmenapp/shared';
+import {
+  ETIQUETAS,
+  type Pagina,
+  type RegistroVista,
+  describirCambio,
+  evaluarVentanaCorreccion,
+} from '@colmenapp/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
@@ -70,6 +76,9 @@ function Historial({ colmenaId, inspeccionar }: { colmenaId: string; inspecciona
   if (!locales) return <Esqueleto forma="linea-tiempo" texto="Cargando el historial…" />;
 
   const elementos = historial(locales.registros, remotos, locales.enmiendas, usuario?.id ?? null);
+
+  // RF-07: solo se ofrece corregir lo anotado hoy (misma visita).
+  const hoy = new Date();
 
   return (
     <div className="pila">
@@ -141,7 +150,10 @@ function Historial({ colmenaId, inspeccionar }: { colmenaId: string; inspecciona
                 <span className="texto-suave">{e.registradoPor ?? ''}</span>
               </div>
               {e.mensajeError ? <p className="campo__error">{e.mensajeError}</p> : null}
-              {e.propio && e.estado !== 'REQUIERE_REVISION' ? (
+              {e.propio &&
+              e.estado !== 'REQUIERE_REVISION' &&
+              evaluarVentanaCorreccion({ fechaEventoOriginal: e.fechaEvento, capturadaEn: hoy })
+                .permitida ? (
                 <EnlaceCampo
                   href={`/registro/correccion?registro=${e.idCliente}&colmena=${colmenaId}`}
                   className="boton boton--secundario"

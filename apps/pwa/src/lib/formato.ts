@@ -158,13 +158,17 @@ export function detallesDeValores(v: ValoresRegistro): string[] {
   }
 }
 
+/** RF-R: quién acompañó la visita, al final del detalle. */
+const conAcompanante = (detalles: string[], acompanante: string | null | undefined) =>
+  acompanante ? [...detalles, `Acompañante: ${acompanante}`] : detalles;
+
 export function detallesDeRegistro(r: RegistroCampo): string[] {
-  return detallesDeValores(valoresDeRegistro(r));
+  return conAcompanante(detallesDeValores(valoresDeRegistro(r)), r.acompanante);
 }
 
 export function detallesDeVista(r: RegistroVista): string[] {
   const v = valoresDeVista(r);
-  return v ? detallesDeValores(v) : [];
+  return v ? conAcompanante(detallesDeValores(v), r.acompanante) : [];
 }
 
 export const ETIQUETA_ESTADO_LOCAL: Record<EstadoLocal, string> = {

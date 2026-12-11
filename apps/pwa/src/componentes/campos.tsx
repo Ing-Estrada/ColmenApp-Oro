@@ -623,3 +623,65 @@ export function DictadoNotas({
     </Campo>
   );
 }
+
+// ─── Acompañante de la visita ───────────────────────────────────────────
+
+const ID_ACOMPANANTE = 'acompanante';
+
+/** Recuerda el acompañante para ofrecerlo en los siguientes registros del día. */
+export function recordarAcompanante(nombre: string | undefined): void {
+  if (nombre?.trim()) recordarValor(ID_ACOMPANANTE, nombre.trim(), []);
+}
+
+/**
+ * RF-R · «Quién acompaña la visita». Opcional. Los nombres usados antes se
+ * ofrecen como botones para tocar con guantes, y el campo de texto queda para
+ * escribir uno nuevo.
+ */
+export function CampoAcompanante({
+  valor,
+  alCambiar,
+}: {
+  valor: string;
+  alCambiar: (valor: string) => void;
+}) {
+  const [recientes, setRecientes] = useState<string[]>([]);
+  useEffect(() => setRecientes(leerRecientes(ID_ACOMPANANTE).slice(0, 3)), []);
+  const id = ID_ACOMPANANTE;
+
+  return (
+    <Campo id={id} etiqueta="¿Quién lo acompaña?" ayuda="Opcional. Déjelo vacío si fue solo.">
+      {recientes.length > 0 ? (
+        <div className="opciones" role="group" aria-label="Acompañantes recientes">
+          {recientes.map((nombre) => (
+            <button
+              key={nombre}
+              type="button"
+              className="opcion"
+              aria-pressed={valor === nombre}
+              onClick={() => alCambiar(valor === nombre ? '' : nombre)}
+            >
+              <span className="opcion__marca">
+                <IconoCheck tamano={TAMANO_ICONO.m} />
+              </span>
+              {nombre}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <label className="etiqueta" htmlFor={`${id}-texto`}>
+        Nombre
+      </label>
+      <input
+        id={`${id}-texto`}
+        className="entrada"
+        value={valor}
+        maxLength={120}
+        autoComplete="name"
+        autoCapitalize="words"
+        placeholder="Ej.: Julián Pérez"
+        onChange={(e) => alCambiar(e.target.value)}
+      />
+    </Campo>
+  );
+}

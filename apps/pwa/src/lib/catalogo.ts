@@ -16,7 +16,7 @@ export async function descargarCatalogo(): Promise<void> {
 
   await bdLocal.transaction(
     'rw',
-    [bdLocal.apiarios, bdLocal.colmenas, bdLocal.tareas, bdLocal.metadatos],
+    [bdLocal.apiarios, bdLocal.colmenas, bdLocal.tareas, bdLocal.metadatos, bdLocal.altasColmena],
     async () => {
       // Reemplazo completo: así desaparecen también las colmenas dadas de baja.
       await Promise.all([
@@ -36,6 +36,26 @@ export async function descargarCatalogo(): Promise<void> {
       );
       await bdLocal.colmenas.bulkPut(
         catalogo.colmenas.map((c) => ({ ...c, actualizadoEn: ahora })),
+      );
+      // Las colmenas marcadas en campo que el servidor aún no tiene siguen
+      // en el teléfono: sin esto desaparecerían junto con sus registros.
+      const enServidor = new Set(catalogo.colmenas.map((c) => c.id));
+      const altas = await bdLocal.altasColmena
+        .where('estado')
+        .anyOf('PENDIENTE', 'ENVIANDO', 'REQUIERE_REVISION')
+        .toArray();
+      await bdLocal.colmenas.bulkPut(
+        altas
+          .filter((a) => !enServidor.has(a.idCliente))
+          .map((a) => ({
+            id: a.idCliente,
+            codigo: a.datos.codigo,
+            apiarioId: a.datos.apiarioId,
+            apiarioNombre: a.apiarioNombre,
+            estado: 'ACTIVA',
+            ultimoRegistro: null,
+            actualizadoEn: ahora,
+          })),
       );
       await bdLocal.tareas.bulkPut(
         catalogo.tareas.map((t) => ({

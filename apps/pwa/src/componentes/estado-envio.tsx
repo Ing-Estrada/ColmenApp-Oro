@@ -141,6 +141,9 @@ export function EstadoEnvio() {
         <p className="texto-medio">{largo}</p>
         {porEnviar > 0 ? (
           <ul className="lista-sin-estilo">
+            {cola.colmenasNuevas ? (
+              <li>{plural(cola.colmenasNuevas, 'colmena nueva', 'colmenas nuevas')}</li>
+            ) : null}
             {cola.inspecciones ? (
               <li>{plural(cola.inspecciones, 'inspección', 'inspecciones')}</li>
             ) : null}

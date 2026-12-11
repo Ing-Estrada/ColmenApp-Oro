@@ -1,6 +1,6 @@
 'use client';
 
-import type { UsuarioSesion } from '@colmenapp/shared';
+import { AUTORIZACION_DATOS, type UsuarioSesion } from '@colmenapp/shared';
 import {
   type ReactNode,
   createContext,
@@ -12,6 +12,7 @@ import {
 } from 'react';
 import {
   alCaducarSesion,
+  apiJson,
   cerrarSesionApi,
   iniciarSesionApi,
   obtenerTokenAcceso,
@@ -25,7 +26,7 @@ import {
   guardarPerfil,
   leerPerfil,
 } from './catalogo';
-import { iniciarSincronizacionAutomatica } from './cola-sincronizacion';
+import { iniciarSincronizacionAutomatica, sincronizar } from './cola-sincronizacion';
 
 interface ValorSesion {
   readonly usuario: UsuarioSesion | null;
@@ -34,6 +35,8 @@ interface ValorSesion {
   readonly aviso: string | null;
   iniciarSesion(usuario: string, contrasena: string): Promise<UsuarioSesion>;
   cerrarSesion(): Promise<void>;
+  /** Acepta la autorización de datos personales vigente (RNF-12). Requiere red. */
+  aceptarAutorizacion(): Promise<void>;
 }
 
 const ContextoSesion = createContext<ValorSesion | null>(null);
@@ -125,9 +128,20 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     setAviso(null);
   }, []);
 
+  const aceptarAutorizacion = useCallback(async () => {
+    const actualizado = await apiJson<UsuarioSesion>('/auth/autorizacion-datos', {
+      method: 'POST',
+      body: JSON.stringify({ version: AUTORIZACION_DATOS.version }),
+    });
+    await guardarPerfil(actualizado);
+    setUsuario(actualizado);
+    // Lo capturado mientras faltaba la autorización sale ahora.
+    if (actualizado.rol === 'REGISTRADOR') void sincronizar(obtenerTokenAcceso);
+  }, []);
+
   const valor = useMemo(
-    () => ({ usuario, cargando, aviso, iniciarSesion, cerrarSesion }),
-    [usuario, cargando, aviso, iniciarSesion, cerrarSesion],
+    () => ({ usuario, cargando, aviso, iniciarSesion, cerrarSesion, aceptarAutorizacion }),
+    [usuario, cargando, aviso, iniciarSesion, cerrarSesion, aceptarAutorizacion],
   );
 
   return <ContextoSesion.Provider value={valor}>{children}</ContextoSesion.Provider>;

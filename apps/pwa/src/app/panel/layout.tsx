@@ -11,6 +11,7 @@ import { useSesion } from '@/lib/sesion';
 const SECCIONES = [
   { ruta: '/panel', nombre: 'Registros y reportes' },
   { ruta: '/panel/productividad', nombre: 'Más productoras' },
+  { ruta: '/panel/necesidades', nombre: 'Necesidades' },
   { ruta: '/panel/actividades', nombre: 'Actividades' },
   { ruta: '/panel/estructura', nombre: 'Apiarios y colmenas' },
   { ruta: '/panel/usuarios', nombre: 'Usuarios' },

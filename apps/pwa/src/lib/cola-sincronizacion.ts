@@ -5,7 +5,13 @@ import {
   calcularEsperaMs,
   esquemaRespuestaSincronizacion,
 } from '@colmenapp/shared';
-import { bdLocal, obtenerDispositivoId, type EnmiendaLocal, type RegistroLocal } from './bd-local';
+import {
+  type AltaColmenaLocal,
+  bdLocal,
+  obtenerDispositivoId,
+  type EnmiendaLocal,
+  type RegistroLocal,
+} from './bd-local';
 import { URL_API } from './entorno';
 
 /**
@@ -58,9 +64,17 @@ export async function sincronizar(
 
   try {
     const pendientes = await obtenerPendientes();
-    if (pendientes.registros.length === 0 && pendientes.enmiendas.length === 0) return vacio;
+    const total =
+      pendientes.altas.length + pendientes.registros.length + pendientes.enmiendas.length;
+    if (total === 0) return vacio;
 
+    // Orden del lote: primero las colmenas nuevas, luego los registros que
+    // las usan y al final las correcciones (el servidor procesa en orden).
     const elementos: ElementoLote[] = [
+      ...pendientes.altas.map((a): ElementoLote => ({
+        operacion: 'CREAR_COLMENA',
+        datos: a.datos,
+      })),
       ...pendientes.registros.map((r): ElementoLote => ({
         operacion: 'CREAR_REGISTRO',
         datos: r.datos,
@@ -72,6 +86,7 @@ export async function sincronizar(
     ];
 
     const idsEnEnvio = [
+      ...pendientes.altas.map((a) => a.idCliente),
       ...pendientes.registros.map((r) => r.idCliente),
       ...pendientes.enmiendas.map((e) => e.idCliente),
     ];
@@ -93,47 +108,85 @@ export async function sincronizar(
   }
 }
 
-async function obtenerPendientes(): Promise<{
+interface Pendientes {
+  altas: AltaColmenaLocal[];
   registros: RegistroLocal[];
   enmiendas: EnmiendaLocal[];
-}> {
-  const ahora = Date.now();
+}
 
-  const registros = (await bdLocal.registros.where('estado').equals('PENDIENTE').sortBy('creadoEn'))
-    .filter((r) => r.reintentarEn === null || r.reintentarEn <= ahora)
-    .slice(0, TAMANO_LOTE);
+/**
+ * Aún puede llegar al servidor. Lo que quedó en revisión no se espera: sus
+ * dependientes viajan y el servidor los rechaza con un motivo visible, en
+ * lugar de quedarse en la cola sin explicación.
+ */
+const enCamino = (e: { estado: string }) => e.estado === 'PENDIENTE' || e.estado === 'ENVIANDO';
 
-  // Una corrección viaja después de su registro original. Si el original
-  // sigue en la cola (por ejemplo, esperando su reintento) y no va en este
-  // lote, la corrección espera: enviada antes, el servidor no encontraría el
-  // registro y la rechazaría.
-  const enLote = new Set(registros.map((r) => r.idCliente));
-  const originalesEnCola = new Set(
-    (await bdLocal.registros.where('estado').anyOf('PENDIENTE', 'ENVIANDO').toArray()).map(
-      (r) => r.idCliente,
-    ),
-  );
-  const cupoRestante = TAMANO_LOTE - registros.length;
+const vence = (ahora: number) => (e: { reintentarEn: number | null }) =>
+  e.reintentarEn === null || e.reintentarEn <= ahora;
+
+/**
+ * Elige qué va en el próximo lote. Función pura, para probar el orden sin
+ * IndexedDB.
+ *
+ * Dos dependencias se respetan aquí: un registro sobre una colmena marcada
+ * en campo espera a que la alta viaje (en este lote o antes), y una
+ * corrección espera a su registro original. Enviados antes, el servidor no
+ * encontraría la colmena o el registro y los rechazaría.
+ *
+ * Las entradas llegan ordenadas por `creadoEn` y solo con lo que sigue en el
+ * teléfono (PENDIENTE, ENVIANDO o REQUIERE_REVISION).
+ */
+export function armarLote(en: Pendientes, ahora: number, tamano = TAMANO_LOTE): Pendientes {
+  const listo = vence(ahora);
+
+  const altas = en.altas.filter((a) => a.estado === 'PENDIENTE' && listo(a)).slice(0, tamano);
+  const altasEnLote = new Set(altas.map((a) => a.idCliente));
+  const altasSinServidor = new Set(en.altas.filter(enCamino).map((a) => a.idCliente));
+
+  const registros = en.registros
+    .filter((r) => r.estado === 'PENDIENTE' && listo(r))
+    .filter((r) => !altasSinServidor.has(r.datos.colmenaId) || altasEnLote.has(r.datos.colmenaId))
+    .slice(0, tamano - altas.length);
+  const registrosEnLote = new Set(registros.map((r) => r.idCliente));
+  const originalesEnCola = new Set(en.registros.filter(enCamino).map((r) => r.idCliente));
+
+  const cupo = tamano - altas.length - registros.length;
   const enmiendas =
-    cupoRestante > 0
-      ? (await bdLocal.enmiendas.where('estado').equals('PENDIENTE').sortBy('creadoEn'))
-          .filter((e) => e.reintentarEn === null || e.reintentarEn <= ahora)
+    cupo > 0
+      ? en.enmiendas
+          .filter((e) => e.estado === 'PENDIENTE' && listo(e))
           .filter(
             (e) =>
               !originalesEnCola.has(e.datos.idClienteOriginal) ||
-              enLote.has(e.datos.idClienteOriginal),
+              registrosEnLote.has(e.datos.idClienteOriginal),
           )
-          .slice(0, cupoRestante)
+          .slice(0, cupo)
       : [];
 
-  return { registros, enmiendas };
+  return { altas, registros, enmiendas };
+}
+
+const EN_TELEFONO = ['PENDIENTE', 'ENVIANDO', 'REQUIERE_REVISION'] as const;
+
+async function obtenerPendientes(): Promise<Pendientes> {
+  const [altas, registros, enmiendas] = await Promise.all([
+    bdLocal.altasColmena.where('estado').anyOf(EN_TELEFONO).sortBy('creadoEn'),
+    bdLocal.registros.where('estado').anyOf(EN_TELEFONO).sortBy('creadoEn'),
+    bdLocal.enmiendas.where('estado').anyOf(EN_TELEFONO).sortBy('creadoEn'),
+  ]);
+  return armarLote({ altas, registros, enmiendas }, Date.now());
 }
 
 async function marcarEnviando(ids: string[]): Promise<void> {
-  await bdLocal.transaction('rw', [bdLocal.registros, bdLocal.enmiendas], async () => {
-    await bdLocal.registros.where('idCliente').anyOf(ids).modify({ estado: 'ENVIANDO' });
-    await bdLocal.enmiendas.where('idCliente').anyOf(ids).modify({ estado: 'ENVIANDO' });
-  });
+  await bdLocal.transaction(
+    'rw',
+    [bdLocal.registros, bdLocal.enmiendas, bdLocal.altasColmena],
+    async () => {
+      await bdLocal.registros.where('idCliente').anyOf(ids).modify({ estado: 'ENVIANDO' });
+      await bdLocal.enmiendas.where('idCliente').anyOf(ids).modify({ estado: 'ENVIANDO' });
+      await bdLocal.altasColmena.where('idCliente').anyOf(ids).modify({ estado: 'ENVIANDO' });
+    },
+  );
 }
 
 async function enviarLote(
@@ -167,40 +220,51 @@ async function aplicarRespuesta(
 ): Promise<ResultadoSincronizacion> {
   const ahora = Date.now();
 
-  await bdLocal.transaction('rw', [bdLocal.registros, bdLocal.enmiendas], async () => {
-    for (const r of respuesta.resultados) {
-      // ACEPTADO y DUPLICADO reciben el mismo tratamiento a propósito: en
-      // ambos casos el servidor tiene el dato, que es lo único que importa.
-      // Distinguirlos solo serviría para alarmar al usuario sin motivo.
-      if (r.resultado === 'ACEPTADO' || r.resultado === 'DUPLICADO') {
-        const actualizacion = {
-          estado: 'SINCRONIZADO' as const,
-          sincronizadoEn: ahora,
-          mensajeError: null,
-          reintentarEn: null,
-          registroIdServidor: r.registroId ?? null,
-        };
-        await bdLocal.registros.update(r.idCliente, actualizacion);
-        await bdLocal.enmiendas.update(r.idCliente, {
-          estado: 'SINCRONIZADO',
-          mensajeError: null,
-          reintentarEn: null,
-          sincronizadoEn: ahora,
-        });
-        continue;
-      }
+  await bdLocal.transaction(
+    'rw',
+    [bdLocal.registros, bdLocal.enmiendas, bdLocal.altasColmena],
+    async () => {
+      for (const r of respuesta.resultados) {
+        // ACEPTADO y DUPLICADO reciben el mismo tratamiento a propósito: en
+        // ambos casos el servidor tiene el dato, que es lo único que importa.
+        // Distinguirlos solo serviría para alarmar al usuario sin motivo.
+        if (r.resultado === 'ACEPTADO' || r.resultado === 'DUPLICADO') {
+          const actualizacion = {
+            estado: 'SINCRONIZADO' as const,
+            sincronizadoEn: ahora,
+            mensajeError: null,
+            reintentarEn: null,
+            registroIdServidor: r.registroId ?? null,
+          };
+          await bdLocal.registros.update(r.idCliente, actualizacion);
+          await bdLocal.enmiendas.update(r.idCliente, {
+            estado: 'SINCRONIZADO',
+            mensajeError: null,
+            reintentarEn: null,
+            sincronizadoEn: ahora,
+          });
+          await bdLocal.altasColmena.update(r.idCliente, {
+            estado: 'SINCRONIZADO',
+            mensajeError: null,
+            reintentarEn: null,
+            sincronizadoEn: ahora,
+          });
+          continue;
+        }
 
-      // RECHAZADO exige intervención humana. El elemento permanece en la base
-      // local con el motivo visible; nunca se elimina.
-      const revision = {
-        estado: 'REQUIERE_REVISION' as const,
-        mensajeError: r.mensaje ?? 'El servidor rechazó este registro.',
-        reintentarEn: null,
-      };
-      await bdLocal.registros.update(r.idCliente, revision);
-      await bdLocal.enmiendas.update(r.idCliente, revision);
-    }
-  });
+        // RECHAZADO exige intervención humana. El elemento permanece en la base
+        // local con el motivo visible; nunca se elimina.
+        const revision = {
+          estado: 'REQUIERE_REVISION' as const,
+          mensajeError: r.mensaje ?? 'El servidor rechazó este registro.',
+          reintentarEn: null,
+        };
+        await bdLocal.registros.update(r.idCliente, revision);
+        await bdLocal.enmiendas.update(r.idCliente, revision);
+        await bdLocal.altasColmena.update(r.idCliente, revision);
+      }
+    },
+  );
 
   return {
     intentados,
@@ -214,36 +278,47 @@ async function aplicarRespuesta(
 async function devolverAPendiente(ids: string[], error: unknown): Promise<void> {
   const mensaje = error instanceof Error ? error.message : 'No se pudo conectar con el servidor';
 
-  await bdLocal.transaction('rw', [bdLocal.registros, bdLocal.enmiendas], async () => {
-    const reprogramar = (elemento: { intentos: number }) => {
-      const intentos = elemento.intentos + 1;
-      // Agotados los intentos el elemento NO se descarta: queda a la espera
-      // del siguiente evento de red o de la próxima apertura de la aplicación.
-      const reintentarEn =
-        intentos >= POLITICA_REINTENTO.intentosMaximos
-          ? null
-          : Date.now() + calcularEsperaMs(intentos);
+  await bdLocal.transaction(
+    'rw',
+    [bdLocal.registros, bdLocal.enmiendas, bdLocal.altasColmena],
+    async () => {
+      const reprogramar = (elemento: { intentos: number }) => {
+        const intentos = elemento.intentos + 1;
+        // Agotados los intentos el elemento NO se descarta: queda a la espera
+        // del siguiente evento de red o de la próxima apertura de la aplicación.
+        const reintentarEn =
+          intentos >= POLITICA_REINTENTO.intentosMaximos
+            ? null
+            : Date.now() + calcularEsperaMs(intentos);
 
-      return { estado: 'PENDIENTE' as const, intentos, reintentarEn, mensajeError: mensaje };
-    };
+        return { estado: 'PENDIENTE' as const, intentos, reintentarEn, mensajeError: mensaje };
+      };
 
-    // El callback de `modify` muta el objeto y no devuelve nada: Dexie
-    // interpreta un valor devuelto como señal de control, de modo que el
-    // cuerpo de bloque aquí no es estilo sino corrección.
-    await bdLocal.registros
-      .where('idCliente')
-      .anyOf(ids)
-      .modify((r) => {
-        Object.assign(r, reprogramar(r));
-      });
+      // El callback de `modify` muta el objeto y no devuelve nada: Dexie
+      // interpreta un valor devuelto como señal de control, de modo que el
+      // cuerpo de bloque aquí no es estilo sino corrección.
+      await bdLocal.registros
+        .where('idCliente')
+        .anyOf(ids)
+        .modify((r) => {
+          Object.assign(r, reprogramar(r));
+        });
 
-    await bdLocal.enmiendas
-      .where('idCliente')
-      .anyOf(ids)
-      .modify((e) => {
-        Object.assign(e, reprogramar(e));
-      });
-  });
+      await bdLocal.enmiendas
+        .where('idCliente')
+        .anyOf(ids)
+        .modify((e) => {
+          Object.assign(e, reprogramar(e));
+        });
+
+      await bdLocal.altasColmena
+        .where('idCliente')
+        .anyOf(ids)
+        .modify((a) => {
+          Object.assign(a, reprogramar(a));
+        });
+    },
+  );
 }
 
 /**
@@ -291,20 +366,30 @@ export interface ResultadoEnvioManual {
 export async function enviarAhora(
   obtenerToken: () => Promise<string | null>,
 ): Promise<ResultadoEnvioManual> {
-  await bdLocal.transaction('rw', [bdLocal.registros, bdLocal.enmiendas], async () => {
-    await bdLocal.registros
-      .where('estado')
-      .equals('PENDIENTE')
-      .modify((r) => {
-        r.reintentarEn = Date.now();
-      });
-    await bdLocal.enmiendas
-      .where('estado')
-      .equals('PENDIENTE')
-      .modify((e) => {
-        e.reintentarEn = Date.now();
-      });
-  });
+  await bdLocal.transaction(
+    'rw',
+    [bdLocal.registros, bdLocal.enmiendas, bdLocal.altasColmena],
+    async () => {
+      await bdLocal.registros
+        .where('estado')
+        .equals('PENDIENTE')
+        .modify((r) => {
+          r.reintentarEn = Date.now();
+        });
+      await bdLocal.enmiendas
+        .where('estado')
+        .equals('PENDIENTE')
+        .modify((e) => {
+          e.reintentarEn = Date.now();
+        });
+      await bdLocal.altasColmena
+        .where('estado')
+        .equals('PENDIENTE')
+        .modify((a) => {
+          a.reintentarEn = Date.now();
+        });
+    },
+  );
 
   let enviados = 0;
   let rechazados = 0;
@@ -325,23 +410,30 @@ export interface ResumenCola {
   readonly cosechas: number;
   readonly sanidad: number;
   readonly correcciones: number;
+  readonly colmenasNuevas: number;
   readonly porEnviar: number;
   readonly revision: number;
 }
 
 export async function resumenCola(): Promise<ResumenCola> {
-  const [registros, enmiendas] = await Promise.all([
-    bdLocal.registros.where('estado').anyOf('PENDIENTE', 'ENVIANDO', 'REQUIERE_REVISION').toArray(),
-    bdLocal.enmiendas.where('estado').anyOf('PENDIENTE', 'ENVIANDO', 'REQUIERE_REVISION').toArray(),
+  const [registros, enmiendas, altas] = await Promise.all([
+    bdLocal.registros.where('estado').anyOf(EN_TELEFONO).toArray(),
+    bdLocal.enmiendas.where('estado').anyOf(EN_TELEFONO).toArray(),
+    bdLocal.altasColmena.where('estado').anyOf(EN_TELEFONO).toArray(),
   ]);
-  const pendientes = registros.filter((r) => r.estado !== 'REQUIERE_REVISION');
-  const correcciones = enmiendas.filter((e) => e.estado !== 'REQUIERE_REVISION');
+  const porEnviar = <T extends { estado: string }>(lista: T[]) =>
+    lista.filter((e) => e.estado !== 'REQUIERE_REVISION');
+  const pendientes = porEnviar(registros);
+  const correcciones = porEnviar(enmiendas);
+  const colmenasNuevas = porEnviar(altas);
+  const total = pendientes.length + correcciones.length + colmenasNuevas.length;
   return {
     inspecciones: pendientes.filter((r) => r.datos.tipo === 'DIAGNOSTICO').length,
     cosechas: pendientes.filter((r) => r.datos.tipo === 'COSECHA').length,
     sanidad: pendientes.filter((r) => r.datos.tipo === 'SANIDAD').length,
     correcciones: correcciones.length,
-    porEnviar: pendientes.length + correcciones.length,
-    revision: registros.length - pendientes.length + (enmiendas.length - correcciones.length),
+    colmenasNuevas: colmenasNuevas.length,
+    porEnviar: total,
+    revision: registros.length + enmiendas.length + altas.length - total,
   };
 }

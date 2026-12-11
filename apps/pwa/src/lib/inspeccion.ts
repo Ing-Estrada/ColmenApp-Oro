@@ -25,6 +25,7 @@ export interface ValoresInspeccion {
   temperamento?: Temperamento;
   faltantes?: string[];
   notas?: string;
+  acompanante?: string;
 }
 
 export type ClavePaso =
@@ -132,6 +133,7 @@ export function aRegistroDiagnostico(
 ): Partial<RegistroCampo> & { tipo: 'DIAGNOSTICO' } {
   const v = b.valores;
   const notas = v.notas?.trim();
+  const acompanante = v.acompanante?.trim();
   return {
     tipo: 'DIAGNOSTICO',
     idCliente: b.id,
@@ -146,5 +148,6 @@ export function aRegistroDiagnostico(
     ...(v.temperamento ? { temperamento: v.temperamento } : {}),
     ...(v.faltantes?.length ? { faltantes: v.faltantes } : {}),
     ...(notas ? { notas } : {}),
+    ...(acompanante ? { acompanante } : {}),
   };
 }

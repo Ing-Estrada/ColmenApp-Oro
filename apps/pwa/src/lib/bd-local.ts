@@ -1,5 +1,11 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Coordenadas, Enmienda, RegistroCampo, TipoRegistro } from '@colmenapp/shared';
+import type {
+  ColmenaCampo,
+  Coordenadas,
+  Enmienda,
+  RegistroCampo,
+  TipoRegistro,
+} from '@colmenapp/shared';
 import { nuevoUuid } from './uuid';
 
 /**
@@ -44,6 +50,23 @@ export interface EnmiendaLocal {
 }
 
 /** Catálogo descargado para poder operar sin red. */
+/**
+ * RF-01 · Colmena marcada en el teléfono durante la visita inicial. Vive en
+ * esta tabla hasta que el servidor la confirma, y mientras tanto también en
+ * `colmenas`, para que se pueda inspeccionar de inmediato sin señal.
+ */
+export interface AltaColmenaLocal {
+  idCliente: string;
+  datos: ColmenaCampo;
+  apiarioNombre: string;
+  estado: EstadoLocal;
+  intentos: number;
+  reintentarEn: number | null;
+  mensajeError: string | null;
+  creadoEn: number;
+  sincronizadoEn: number | null;
+}
+
 export interface ColmenaLocal {
   id: string;
   codigo: string;
@@ -117,6 +140,7 @@ class BaseDatosColmenApp extends Dexie {
   tareas!: EntityTable<TareaLocal, 'id'>;
   metadatos!: EntityTable<MetadatoSincronizacion, 'clave'>;
   borradores!: EntityTable<BorradorRegistro, 'id'>;
+  altasColmena!: EntityTable<AltaColmenaLocal, 'idCliente'>;
 
   constructor() {
     super('colmenapp-oro');
@@ -137,6 +161,10 @@ class BaseDatosColmenApp extends Dexie {
     // las demás; lo que ya hay en el teléfono se conserva.
     this.version(2).stores({
       borradores: 'id, colmenaId, actualizadoEn',
+    });
+
+    this.version(3).stores({
+      altasColmena: 'idCliente, estado, [estado+reintentarEn], creadoEn',
     });
   }
 }
@@ -206,18 +234,64 @@ export async function guardarEnmiendaLocal(datos: Enmienda): Promise<void> {
 }
 
 /** Lo que falta por enviar y lo rechazado, sumando registros y correcciones. */
-export async function contarCola(): Promise<{ porEnviar: number; revision: number }> {
-  const [registrosPorEnviar, registrosRevision, enmiendasPorEnviar, enmiendasRevision] =
-    await Promise.all([
-      bdLocal.registros.where('estado').anyOf('PENDIENTE', 'ENVIANDO').count(),
-      bdLocal.registros.where('estado').equals('REQUIERE_REVISION').count(),
-      bdLocal.enmiendas.where('estado').anyOf('PENDIENTE', 'ENVIANDO').count(),
-      bdLocal.enmiendas.where('estado').equals('REQUIERE_REVISION').count(),
-    ]);
-  return {
-    porEnviar: registrosPorEnviar + enmiendasPorEnviar,
-    revision: registrosRevision + enmiendasRevision,
+/** Error de una alta que el apicultor puede corregir en el mismo formulario. */
+export class AltaColmenaInvalida extends Error {}
+
+/**
+ * Guarda la colmena marcada en campo y la deja lista para inspeccionar.
+ * El código se compara con todo el catálogo del teléfono, sin distinguir
+ * mayúsculas, porque en el servidor es único en toda la asociación.
+ */
+export async function guardarAltaColmenaLocal(
+  datos: ColmenaCampo,
+  apiarioNombre: string,
+): Promise<ColmenaLocal> {
+  const colmena: ColmenaLocal = {
+    id: datos.idCliente,
+    codigo: datos.codigo,
+    apiarioId: datos.apiarioId,
+    apiarioNombre,
+    estado: 'ACTIVA',
+    ultimoRegistro: null,
+    actualizadoEn: Date.now(),
   };
+  await bdLocal.transaction('rw', [bdLocal.colmenas, bdLocal.altasColmena], async () => {
+    const codigo = datos.codigo.toLocaleUpperCase('es-CO');
+    const repetida = await bdLocal.colmenas
+      .filter((c) => c.codigo.toLocaleUpperCase('es-CO') === codigo)
+      .first();
+    if (repetida) {
+      throw new AltaColmenaInvalida(
+        `Ya hay una colmena ${repetida.codigo} en ${repetida.apiarioNombre}. Revise el rótulo.`,
+      );
+    }
+    await bdLocal.altasColmena.put({
+      idCliente: datos.idCliente,
+      datos,
+      apiarioNombre,
+      estado: 'PENDIENTE',
+      intentos: 0,
+      reintentarEn: Date.now(),
+      mensajeError: null,
+      creadoEn: Date.now(),
+      sincronizadoEn: null,
+    });
+    await bdLocal.colmenas.put(colmena);
+  });
+  return colmena;
+}
+
+export async function contarCola(): Promise<{ porEnviar: number; revision: number }> {
+  const tablas = [bdLocal.registros, bdLocal.enmiendas, bdLocal.altasColmena] as const;
+  const conteos = await Promise.all(
+    tablas.flatMap((t) => [
+      t.where('estado').anyOf('PENDIENTE', 'ENVIANDO').count(),
+      t.where('estado').equals('REQUIERE_REVISION').count(),
+    ]),
+  );
+  const suma = (inicio: number) =>
+    conteos.filter((_, i) => i % 2 === inicio).reduce((a, b) => a + b, 0);
+  return { porEnviar: suma(0), revision: suma(1) };
 }
 
 /** Conteo por estado, para el indicador de la interfaz. */

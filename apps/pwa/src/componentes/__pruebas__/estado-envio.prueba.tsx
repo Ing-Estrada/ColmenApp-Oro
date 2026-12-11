@@ -10,6 +10,7 @@ const BASE = {
   cosechas: 0,
   sanidad: 0,
   correcciones: 0,
+  colmenasNuevas: 0,
 };
 const cola = vi.hoisted(() => ({ actual: {} as Record<string, number> }));
 

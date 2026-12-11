@@ -69,7 +69,15 @@ test('ingreso con señal y preparación para trabajar sin ella', async () => {
   await pagina.getByLabel('Usuario').fill(USUARIO);
   await pagina.getByLabel('Contraseña', { exact: true }).fill(CONTRASENA);
   await pagina.getByRole('button', { name: 'Ingresar' }).click();
-  await expect(pagina.getByText('¿Qué apiario visita hoy?')).toBeVisible();
+  // RNF-12: la primera vez (o si cambió el texto) se acepta la autorización de datos.
+  const autorizacion = pagina.getByRole('checkbox', { name: /acepto el tratamiento/ });
+  const inicio = pagina.getByText('¿Qué apiario visita hoy?');
+  await expect(autorizacion.or(inicio)).toBeVisible();
+  if (await autorizacion.isVisible()) {
+    await autorizacion.check();
+    await pagina.getByRole('button', { name: 'Aceptar y continuar' }).click();
+  }
+  await expect(inicio).toBeVisible();
   // El service worker precarga las pantallas de campo: sin él no hay modo avión.
   await pagina.evaluate(() => navigator.serviceWorker.ready);
   await expect(pagina.getByRole('navigation', { name: 'Secciones' })).toBeVisible();
