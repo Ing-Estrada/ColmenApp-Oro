@@ -1,12 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { hash, verify } from 'argon2';
-import type {
-  CambiarContrasena,
-  Credenciales,
-  Sesion,
-  UsuarioSesion,
-} from '@colmenapp/shared';
+import type { CambiarContrasena, Credenciales, Sesion, UsuarioSesion } from '@colmenapp/shared';
 import { AuditoriaServicio } from '../../infraestructura/auditoria/auditoria.servicio';
 import { TokensServicio } from '../../infraestructura/autenticacion/tokens.servicio';
 import { PrismaServicio } from '../../infraestructura/prisma/prisma.servicio';

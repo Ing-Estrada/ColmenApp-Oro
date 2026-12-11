@@ -35,11 +35,11 @@ Cada registro nace en el dispositivo con un UUID (`idCliente`) antes de existir 
 
 De ahí se sigue que el cliente puede reenviar el mismo lote cuantas veces quiera:
 
-| Situación | Resultado |
-|---|---|
-| Primer envío exitoso | `ACEPTADO` |
-| Reenvío del mismo elemento | `DUPLICADO` — el cliente lo retira de la cola con la misma confianza |
-| Respuesta perdida tras persistir | El reintento devuelve `DUPLICADO`; no hay duplicación |
+| Situación                        | Resultado                                                                         |
+| -------------------------------- | --------------------------------------------------------------------------------- |
+| Primer envío exitoso             | `ACEPTADO`                                                                        |
+| Reenvío del mismo elemento       | `DUPLICADO` — el cliente lo retira de la cola con la misma confianza              |
+| Respuesta perdida tras persistir | El reintento devuelve `DUPLICADO`; no hay duplicación                             |
 | Elemento inválido en el servidor | `RECHAZADO` con motivo; pasa a bandeja de revisión, nunca se descarta en silencio |
 
 `DUPLICADO` no es un error: es la confirmación de que el dato ya está a salvo. Tratarlo como error llevaría al cliente a reintentar indefinidamente.
@@ -62,13 +62,13 @@ Es un beneficio arquitectónico que se obtuvo gratis de una restricción del cli
 
 Espera exponencial con dispersión aleatoria, definida en `packages/shared/src/dominio/sincronizacion.ts`:
 
-| Parámetro | Valor | Razón |
-|---|---|---|
-| Espera inicial | 2 s | Absorbe cortes momentáneos sin agotar batería |
-| Factor | 2 | Duplicación progresiva |
-| Espera máxima | 5 min | Un apiario sin señal no debe generar actividad continua |
-| Intentos máximos | 8 | Cubre aproximadamente 10 minutos de red intermitente |
-| Dispersión | ±30 % | Evita que los dispositivos de la jornada reintenten al unísono |
+| Parámetro        | Valor | Razón                                                          |
+| ---------------- | ----- | -------------------------------------------------------------- |
+| Espera inicial   | 2 s   | Absorbe cortes momentáneos sin agotar batería                  |
+| Factor           | 2     | Duplicación progresiva                                         |
+| Espera máxima    | 5 min | Un apiario sin señal no debe generar actividad continua        |
+| Intentos máximos | 8     | Cubre aproximadamente 10 minutos de red intermitente           |
+| Dispersión       | ±30 % | Evita que los dispositivos de la jornada reintenten al unísono |
 
 Agotados los intentos, el elemento permanece en la cola —no se descarta— y se reintenta en el siguiente evento de recuperación de red o apertura de la aplicación.
 
@@ -88,13 +88,13 @@ Caducidad: si el catálogo local supera los 30 días sin actualizarse, la interf
 
 ## 8. Almacenamiento local y sus límites
 
-| Aspecto | Decisión |
-|---|---|
-| Motor | IndexedDB mediante Dexie 4 |
-| Por qué no `localStorage` | Es sincrónico, limitado a unos 5 MB y solo almacena cadenas |
-| Persistencia | Se solicita `navigator.storage.persist()` para reducir el riesgo de desalojo del navegador |
-| Datos sensibles | No se almacena el hash de contraseña ni el token de refresco en IndexedDB |
-| Purga | Los registros sincronizados se conservan 90 días en el dispositivo para consulta de historial en campo, y luego se eliminan localmente; el servidor conserva el año completo |
+| Aspecto                   | Decisión                                                                                                                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Motor                     | IndexedDB mediante Dexie 4                                                                                                                                                   |
+| Por qué no `localStorage` | Es sincrónico, limitado a unos 5 MB y solo almacena cadenas                                                                                                                  |
+| Persistencia              | Se solicita `navigator.storage.persist()` para reducir el riesgo de desalojo del navegador                                                                                   |
+| Datos sensibles           | No se almacena el hash de contraseña ni el token de refresco en IndexedDB                                                                                                    |
+| Purga                     | Los registros sincronizados se conservan 90 días en el dispositivo para consulta de historial en campo, y luego se eliminan localmente; el servidor conserva el año completo |
 
 ## 9. Verificación
 

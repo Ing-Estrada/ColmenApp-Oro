@@ -74,8 +74,7 @@ export function distanciaMetros(
   const lat1 = aRadianes(a.latitud);
   const lat2 = aRadianes(b.latitud);
 
-  const h =
-    Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
 
   return 2 * RADIO_TIERRA_M * Math.asin(Math.sqrt(h));
 }

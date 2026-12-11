@@ -49,11 +49,13 @@ Descartada. Resolvería la flexibilidad, pero renunciaría a la validación en l
 ## Consecuencias
 
 **Favorables**
+
 - El historial es demostrablemente íntegro: ni un atacante con credenciales de aplicación puede alterarlo.
 - Desaparece la clase de conflicto más difícil de los sistemas offline: sin edición no hay versiones divergentes que fusionar. Ver [ADR-0002](ADR-0002-pwa-offline-first.md) y `docs/05-estrategia-offline-y-sincronizacion.md`.
 - La línea de tiempo y la exportación se resuelven con una sola consulta.
 
 **Desfavorables**
+
 - Corregir un error de digitación exige una enmienda, lo que es más lento que editar. Es el costo deliberado de la garantía. Mitigación: la capacitación dedica un módulo específico a explicarlo, porque un usuario que no entienda la enmienda interpretará el sistema como defectuoso la primera vez que se equivoque.
 - La tabla única admite nulos por tipo, lo que obliga a mantener cuatro restricciones `CHECK` cuya corrección hay que verificar. Mitigación: las pruebas 5 a 8 de `integridad.sql`.
 - Agregar un cuarto tipo de registro implica ampliar la tabla y sus restricciones, no crear una tabla nueva. Con tres tipos estables es asumible; con diez sería un problema.

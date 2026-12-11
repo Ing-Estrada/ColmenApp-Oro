@@ -19,7 +19,11 @@ export async function descargarCatalogo(): Promise<void> {
     [bdLocal.apiarios, bdLocal.colmenas, bdLocal.tareas, bdLocal.metadatos],
     async () => {
       // Reemplazo completo: así desaparecen también las colmenas dadas de baja.
-      await Promise.all([bdLocal.apiarios.clear(), bdLocal.colmenas.clear(), bdLocal.tareas.clear()]);
+      await Promise.all([
+        bdLocal.apiarios.clear(),
+        bdLocal.colmenas.clear(),
+        bdLocal.tareas.clear(),
+      ]);
       await bdLocal.apiarios.bulkPut(
         catalogo.apiarios.map((a) => ({
           id: a.id,
@@ -30,7 +34,9 @@ export async function descargarCatalogo(): Promise<void> {
           actualizadoEn: ahora,
         })),
       );
-      await bdLocal.colmenas.bulkPut(catalogo.colmenas.map((c) => ({ ...c, actualizadoEn: ahora })));
+      await bdLocal.colmenas.bulkPut(
+        catalogo.colmenas.map((c) => ({ ...c, actualizadoEn: ahora })),
+      );
       await bdLocal.tareas.bulkPut(
         catalogo.tareas.map((t) => ({
           id: t.id,

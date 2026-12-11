@@ -27,7 +27,11 @@ const SECCIONES: readonly Seccion[] = [
     href: '/',
     etiqueta: 'Apiarios',
     Icono: IconoColmena,
-    activa: (r) => r === '/' || r.startsWith('/apiario') || r.startsWith('/colmena') || r.startsWith('/registro'),
+    activa: (r) =>
+      r === '/' ||
+      r.startsWith('/apiario') ||
+      r.startsWith('/colmena') ||
+      r.startsWith('/registro'),
   },
   {
     href: '/tareas',
@@ -43,7 +47,12 @@ const SECCIONES: readonly Seccion[] = [
     activa: (r) => r.startsWith('/sincronizacion'),
     contador: 'envios',
   },
-  { href: '/cuenta', etiqueta: 'Cuenta', Icono: IconoPersona, activa: (r) => r.startsWith('/cuenta') },
+  {
+    href: '/cuenta',
+    etiqueta: 'Cuenta',
+    Icono: IconoPersona,
+    activa: (r) => r.startsWith('/cuenta'),
+  },
 ];
 
 /**

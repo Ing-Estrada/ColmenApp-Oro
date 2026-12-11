@@ -1,6 +1,11 @@
 'use client';
 
-import { type AsientoAuditoriaVista, ETIQUETAS, ETIQUETAS_CAMPO, type Pagina } from '@colmenapp/shared';
+import {
+  type AsientoAuditoriaVista,
+  ETIQUETAS,
+  ETIQUETAS_CAMPO,
+  type Pagina,
+} from '@colmenapp/shared';
 import { useEffect, useState } from 'react';
 import { Aviso, PantallaCarga } from '@/componentes/estado';
 import { ErrorApi, apiJson, consulta } from '@/lib/api';
@@ -74,9 +79,10 @@ function etiqueta(valor: unknown): string {
 
 function describirDetalle(a: AsientoAuditoriaVista): string {
   const d = a.detalle as Record<string, unknown> | null;
-  if (!d) return a.entidad === 'usuario' && a.entidadId && a.accion === 'INICIO_SESION_FALLIDO'
-    ? `Usuario: ${a.entidadId}`
-    : '';
+  if (!d)
+    return a.entidad === 'usuario' && a.entidadId && a.accion === 'INICIO_SESION_FALLIDO'
+      ? `Usuario: ${a.entidadId}`
+      : '';
   if (a.entidad === 'lote_sincronizacion') {
     return [
       cantidad(d['aceptados'], 'aceptado', 'aceptados'),
@@ -85,14 +91,16 @@ function describirDetalle(a: AsientoAuditoriaVista): string {
     ].join(', ');
   }
   if (a.accion === 'EXPORTACION') return cantidad(d['filas'], 'fila exportada', 'filas exportadas');
-  if (d['estadoNuevo']) return `Estado: ${etiqueta(d['estadoAnterior'])} → ${etiqueta(d['estadoNuevo'])}`;
+  if (d['estadoNuevo'])
+    return `Estado: ${etiqueta(d['estadoAnterior'])} → ${etiqueta(d['estadoNuevo'])}`;
   if (d['rolNuevo']) return `Rol: ${etiqueta(d['rolAnterior'])} → ${etiqueta(d['rolNuevo'])}`;
   if (typeof d['motivo'] === 'string') {
     const motivo = MOTIVOS[d['motivo']] ?? d['motivo'];
     return typeof d['usuario'] === 'string' ? `${motivo} (${d['usuario']})` : motivo;
   }
   if (d['origen'] === 'importacion') {
-    const quien = typeof d['codigo'] === 'string' ? `Colmena ${d['codigo']}` : `Apiario ${String(d['nombre'])}`;
+    const quien =
+      typeof d['codigo'] === 'string' ? `Colmena ${d['codigo']}` : `Apiario ${String(d['nombre'])}`;
     const fila = typeof d['fila'] === 'number' ? `, fila ${String(d['fila'])}` : '';
     return `${quien} importada de «${String(d['archivo'])}» (hoja ${String(d['hoja'])}${fila})`;
   }
@@ -100,8 +108,12 @@ function describirDetalle(a: AsientoAuditoriaVista): string {
   if (typeof d['nombre'] === 'string') return `Apiario ${d['nombre']}`;
   if (typeof d['activo'] === 'boolean') return d['activo'] ? 'Activado' : 'Desactivado';
   if (Array.isArray(d['campos'])) {
-    const campos = (d['campos'] as unknown[]).map((c) => ETIQUETAS_CAMPO[String(c)] ?? CAMPOS_ADMINISTRACION[String(c)] ?? String(c));
-    return a.accion === 'ENMIENDA' ? `Corrigió: ${campos.join(', ')}` : `Cambió: ${campos.join(', ')}`;
+    const campos = (d['campos'] as unknown[]).map(
+      (c) => ETIQUETAS_CAMPO[String(c)] ?? CAMPOS_ADMINISTRACION[String(c)] ?? String(c),
+    );
+    return a.accion === 'ENMIENDA'
+      ? `Corrigió: ${campos.join(', ')}`
+      : `Cambió: ${campos.join(', ')}`;
   }
   if (typeof d['usuario'] === 'string') return `Usuario ${d['usuario']}`;
   return '';
@@ -142,12 +154,16 @@ export default function PaginaAuditoria() {
       ) : null}
 
       {!datos ? (
-        error ? null : <PantallaCarga />
+        error ? null : (
+          <PantallaCarga />
+        )
       ) : (
         <>
           <div className="tabla-contenedor">
             <table className="tabla">
-              <caption className="solo-lectores">Asientos de la bitácora, del más reciente al más antiguo</caption>
+              <caption className="solo-lectores">
+                Asientos de la bitácora, del más reciente al más antiguo
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Fecha y hora</th>

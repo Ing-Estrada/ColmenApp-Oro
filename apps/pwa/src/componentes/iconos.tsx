@@ -245,7 +245,9 @@ export function IconoAbejas({ cantidad, ...p }: PropsIcono & { cantidad: 1 | 2 |
       {posiciones.map((x) => (
         <g key={x}>
           <ellipse cx={x} cy={14} rx={2.6} ry={3.6} fill="currentColor" />
-          <path d={`M${String(x - 2.4)} 9.5c-2-2.4-3.2-1-2.6.4M${String(x + 2.4)} 9.5c2-2.4 3.2-1 2.6.4`} />
+          <path
+            d={`M${String(x - 2.4)} 9.5c-2-2.4-3.2-1-2.6.4M${String(x + 2.4)} 9.5c2-2.4 3.2-1 2.6.4`}
+          />
         </g>
       ))}
     </Base>

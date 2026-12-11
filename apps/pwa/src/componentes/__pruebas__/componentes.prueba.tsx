@@ -28,8 +28,10 @@ const MIGAS = [
 describe('Migas de pan', () => {
   it('marcan el nivel actual y llevan un botón para volver al padre', () => {
     render(<Migas migas={MIGAS} />);
-    expect((screen.getByText('Inspección')).getAttribute('aria-current')).toBe('page');
-    expect((screen.getByRole('link', { name: 'Volver a BO-2007' })).getAttribute('href')).toBe('/colmena?id=c');
+    expect(screen.getByText('Inspección').getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Volver a BO-2007' }).getAttribute('href')).toBe(
+      '/colmena?id=c',
+    );
     expect(screen.getByRole('navigation', { name: 'Ubicación' })).toBeTruthy();
   });
 
@@ -54,7 +56,7 @@ describe('Migas de pan', () => {
   it('en una sección raíz no hay botón de volver', () => {
     render(<Migas migas={[{ etiqueta: 'Actividades' }]} />);
     expect(screen.queryByRole('link', { name: /Volver/ })).toBeNull();
-    expect((screen.getByText('Actividades')).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByText('Actividades').getAttribute('aria-current')).toBe('page');
   });
 });
 
@@ -63,8 +65,8 @@ describe('Indicador de pasos', () => {
     render(<IndicadorPasos actual={3} total={6} titulo="Postura" guardadoEn={null} />);
     expect(screen.getByText('Paso 3 de 6 · Postura')).toBeTruthy();
     const barra = screen.getByRole('progressbar', { name: 'Avance de la inspección' });
-    expect((barra).getAttribute('aria-valuenow')).toBe('3');
-    expect((barra).getAttribute('aria-valuemax')).toBe('6');
+    expect(barra.getAttribute('aria-valuenow')).toBe('3');
+    expect(barra.getAttribute('aria-valuemax')).toBe('6');
   });
 
   it('el sello dice cuándo se guardó en el teléfono', () => {
@@ -83,7 +85,9 @@ describe('Hoja inferior', () => {
         <p>3 inspecciones</p>
       </HojaInferior>,
     );
-    expect(screen.getByRole('button', { name: 'Cerrar. También puede deslizar hacia abajo.' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Cerrar. También puede deslizar hacia abajo.' }),
+    ).toBeTruthy();
     // Con movimiento, la hoja baja y se cierra al terminar la animación.
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
     const dialogo = document.querySelector('dialog') as HTMLDialogElement;
@@ -121,7 +125,11 @@ describe('Aviso temporal con «Deshacer»', () => {
     vi.useFakeTimers();
     const deshacer = vi.fn();
     render(<AvisoTemporalVisible />);
-    act(() => mostrarAviso('Borrador descartado', { accion: { etiqueta: 'Deshacer', alActivar: deshacer } }));
+    act(() =>
+      mostrarAviso('Borrador descartado', {
+        accion: { etiqueta: 'Deshacer', alActivar: deshacer },
+      }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
     expect(deshacer).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Borrador descartado')).toBeNull();

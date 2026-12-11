@@ -123,7 +123,10 @@ function claveActual(): string {
 
 function leerMapa(): Record<string, number> {
   try {
-    return JSON.parse(sessionStorage.getItem(CLAVE_DESPLAZAMIENTO) ?? '{}') as Record<string, number>;
+    return JSON.parse(sessionStorage.getItem(CLAVE_DESPLAZAMIENTO) ?? '{}') as Record<
+      string,
+      number
+    >;
   } catch {
     return {};
   }

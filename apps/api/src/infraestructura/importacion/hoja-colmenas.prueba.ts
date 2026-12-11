@@ -14,7 +14,10 @@ import {
  * encabezados, variantes de nombre y filas vacías.
  */
 
-async function libro(construir: (hoja: ExcelJS.Worksheet) => void, nombre = 'Hoja1'): Promise<Buffer> {
+async function libro(
+  construir: (hoja: ExcelJS.Worksheet) => void,
+  nombre = 'Hoja1',
+): Promise<Buffer> {
   const l = new ExcelJS.Workbook();
   construir(l.addWorksheet(nombre));
   return Buffer.from(await l.xlsx.writeBuffer());
@@ -34,7 +37,11 @@ describe('RF-14 · lectura del Excel de colmenas', () => {
     expect(leida.hoja).toBe('Mis colmenas');
     // La fila vacía no aparece y cada fila conserva su número en la hoja.
     expect(leida.filas.map((f) => f.fila)).toEqual([3, 5]);
-    expect(leida.filas[0]?.valores).toMatchObject({ apiario: 'El Jardín', codigo: 'BO-01', notas: 'Fuerte' });
+    expect(leida.filas[0]?.valores).toMatchObject({
+      apiario: 'El Jardín',
+      codigo: 'BO-01',
+      notas: 'Fuerte',
+    });
     expect(leida.filas[0]?.valores.instaladaEn).toBeInstanceOf(Date);
     // Un código numérico en Excel llega como texto.
     expect(leida.filas[1]?.valores).toMatchObject({ codigo: '12', instaladaEn: '15/04/2025' });

@@ -13,7 +13,10 @@ const SESION = {
 };
 
 const respuesta = (estado: number, cuerpo: unknown = {}) =>
-  new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(cuerpo), {
+    status: estado,
+    headers: { 'Content-Type': 'application/json' },
+  });
 
 let caducada: ReturnType<typeof vi.fn>;
 

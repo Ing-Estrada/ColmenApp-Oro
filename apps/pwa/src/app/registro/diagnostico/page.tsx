@@ -15,14 +15,7 @@ import {
 } from '@colmenapp/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter, useSearchParams } from 'next/navigation';
-import {
-  type ReactNode,
-  Suspense,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DictadoNotas, GrupoOpciones, Pulsador, SeleccionMultiple } from '@/componentes/campos';
 import { Esqueleto } from '@/componentes/esqueleto';
 import { Aviso } from '@/componentes/estado';
@@ -186,9 +179,12 @@ function PasosInspeccion({
     }
   }, [ubicacion, fijarCoordenadas]);
 
-  useEffect(() => () => {
-    if (avance.current !== null) window.clearTimeout(avance.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (avance.current !== null) window.clearTimeout(avance.current);
+    },
+    [],
+  );
 
   // Salir sin terminar, incluso con el gesto del sistema: el borrador queda y
   // la pantalla de llegada lo anuncia con «Continuar».
@@ -301,7 +297,9 @@ function PasosInspeccion({
       window.scrollTo({ top: 0 });
       void sincronizar(obtenerTokenAcceso);
     } catch {
-      setProblema('No se pudo guardar en el teléfono. Revise que tenga espacio libre e intente de nuevo.');
+      setProblema(
+        'No se pudo guardar en el teléfono. Revise que tenga espacio libre e intente de nuevo.',
+      );
     } finally {
       setGuardando(false);
     }
@@ -328,8 +326,7 @@ function PasosInspeccion({
   }
 
   const esCierre = definicion.clave === 'cierre';
-  const puedeSeguir =
-    definicion.clave === 'numeroCuadros' || pasoRespondido(paso, valores);
+  const puedeSeguir = definicion.clave === 'numeroCuadros' || pasoRespondido(paso, valores);
 
   const barra = (
     <div className="barra-accion">
@@ -500,9 +497,14 @@ function PasosInspeccion({
       interceptarSalida={interceptarSalida}
     >
       <div className="arriba">
-        <DescartarBorrador borrador={borrador} colmena={colmena} tipo="DIAGNOSTICO" alDescartar={() => {
-          terminado.current = true;
-        }} />
+        <DescartarBorrador
+          borrador={borrador}
+          colmena={colmena}
+          tipo="DIAGNOSTICO"
+          alDescartar={() => {
+            terminado.current = true;
+          }}
+        />
       </div>
       <IndicadorPasos
         actual={paso}

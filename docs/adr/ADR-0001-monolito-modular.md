@@ -41,12 +41,14 @@ Controladores que invocan directamente a Prisma.
 ## Consecuencias
 
 **Favorables**
+
 - Un solo artefacto que desplegar, respaldar y actualizar.
 - Transacciones locales: un lote de sincronización se persiste de forma atómica sin coordinación distribuida.
 - Depuración trivial comparada con un sistema distribuido.
 - Costo de alojamiento mínimo y previsible.
 
 **Desfavorables**
+
 - Todo el sistema se despliega junto; un cambio en reportes obliga a redesplegar la API completa. Aceptable: la ventana de mantenimiento es amplia y la tolerancia a indisponibilidad es de una semana.
 - La escalabilidad horizontal exige trabajo adicional (balanceador, sesiones). La API es sin estado, de modo que ese trabajo es posible, pero no está hecho.
 

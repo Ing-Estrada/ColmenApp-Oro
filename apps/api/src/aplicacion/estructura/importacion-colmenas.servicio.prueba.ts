@@ -28,9 +28,9 @@ function servicio() {
       ]),
     },
     colmena: {
-      findMany: vi.fn().mockResolvedValue([
-        { codigo: 'BO-1001', apiario: { nombre: 'Apiario El Jardín' } },
-      ]),
+      findMany: vi
+        .fn()
+        .mockResolvedValue([{ codigo: 'BO-1001', apiario: { nombre: 'Apiario El Jardín' } }]),
     },
     $transaction: vi.fn(),
   };
@@ -76,7 +76,11 @@ describe('RF-14 · revisión de la carga inicial', () => {
       instaladaEn: '2025-01-05',
       origen: 'Enjambre',
     });
-    expect(r.filas[1]).toMatchObject({ estado: 'ACTIVA', instaladaEn: '2025-02-05', notas: 'Fuerte' });
+    expect(r.filas[1]).toMatchObject({
+      estado: 'ACTIVA',
+      instaladaEn: '2025-02-05',
+      notas: 'Fuerte',
+    });
     expect(r.apiariosNuevos).toEqual(['Apiario Nuevo']);
     expect(r.confirmado).toBe(false);
   });

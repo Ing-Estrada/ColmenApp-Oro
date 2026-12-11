@@ -94,8 +94,8 @@ function Importacion({ alTerminar }: { alTerminar: () => void }) {
     <section className="tarjeta pila" aria-labelledby="titulo-importacion">
       <h2 id="titulo-importacion">Carga inicial desde Excel</h2>
       <p className="texto-suave">
-        Suba el Excel con las colmenas de cada apiario. Primero verá una revisión fila por fila;
-        no se crea nada hasta que confirme, y si alguna fila tiene un error no se importa ninguna.
+        Suba el Excel con las colmenas de cada apiario. Primero verá una revisión fila por fila; no
+        se crea nada hasta que confirme, y si alguna fila tiene un error no se importa ninguna.
       </p>
       <div className="fila fila--al-pie">
         <button
@@ -261,7 +261,9 @@ function FormularioApiario({
   alGuardar: (texto: string) => void;
   alCancelar: () => void;
 }) {
-  const [b, setB] = useState<BorradorApiario>(existente ? borradorDeApiario(existente) : apiarioVacio);
+  const [b, setB] = useState<BorradorApiario>(
+    existente ? borradorDeApiario(existente) : apiarioVacio,
+  );
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -293,7 +295,11 @@ function FormularioApiario({
           notas: textoOpcional(b.notas),
         }),
       });
-      alGuardar(existente ? `Apiario «${b.nombre.trim()}» actualizado.` : `Apiario «${b.nombre.trim()}» creado.`);
+      alGuardar(
+        existente
+          ? `Apiario «${b.nombre.trim()}» actualizado.`
+          : `Apiario «${b.nombre.trim()}» creado.`,
+      );
     } catch (e) {
       setErrores(erroresPorCampo(e));
       setError(e instanceof ErrorApi ? e.message : 'No se pudo guardar el apiario.');
@@ -306,16 +312,76 @@ function FormularioApiario({
     <form className="tarjeta pila" onSubmit={(e) => void guardar(e)} noValidate>
       <h3>{existente ? `Editar ${existente.nombre}` : 'Nuevo apiario'}</h3>
       <div className="formulario-rejilla">
-        <EntradaTexto id="apiario-nombre" etiqueta="Nombre" valor={b.nombre} alCambiar={campo('nombre')} error={errores['nombre']} requerido maximo={120} />
-        <EntradaTexto id="apiario-vereda" etiqueta="Vereda" valor={b.vereda} alCambiar={campo('vereda')} error={errores['vereda']} maximo={120} />
-        <EntradaTexto id="apiario-municipio" etiqueta="Municipio" valor={b.municipio} alCambiar={campo('municipio')} error={errores['municipio']} requerido maximo={120} />
-        <EntradaTexto id="apiario-departamento" etiqueta="Departamento" valor={b.departamento} alCambiar={campo('departamento')} error={errores['departamento']} requerido maximo={120} />
-        <EntradaTexto id="apiario-latitud" etiqueta="Latitud" tipo="number" valor={b.latitud} alCambiar={campo('latitud')} error={errores['latitud']} ayuda="Grados decimales, p. ej. 2.2041" />
-        <EntradaTexto id="apiario-longitud" etiqueta="Longitud" tipo="number" valor={b.longitud} alCambiar={campo('longitud')} error={errores['longitud']} ayuda="Grados decimales, p. ej. -75.9731" />
-        <EntradaTexto id="apiario-altitud" etiqueta="Altitud (m)" tipo="number" valor={b.altitudMetros} alCambiar={campo('altitudMetros')} error={errores['altitudMetros']} />
+        <EntradaTexto
+          id="apiario-nombre"
+          etiqueta="Nombre"
+          valor={b.nombre}
+          alCambiar={campo('nombre')}
+          error={errores['nombre']}
+          requerido
+          maximo={120}
+        />
+        <EntradaTexto
+          id="apiario-vereda"
+          etiqueta="Vereda"
+          valor={b.vereda}
+          alCambiar={campo('vereda')}
+          error={errores['vereda']}
+          maximo={120}
+        />
+        <EntradaTexto
+          id="apiario-municipio"
+          etiqueta="Municipio"
+          valor={b.municipio}
+          alCambiar={campo('municipio')}
+          error={errores['municipio']}
+          requerido
+          maximo={120}
+        />
+        <EntradaTexto
+          id="apiario-departamento"
+          etiqueta="Departamento"
+          valor={b.departamento}
+          alCambiar={campo('departamento')}
+          error={errores['departamento']}
+          requerido
+          maximo={120}
+        />
+        <EntradaTexto
+          id="apiario-latitud"
+          etiqueta="Latitud"
+          tipo="number"
+          valor={b.latitud}
+          alCambiar={campo('latitud')}
+          error={errores['latitud']}
+          ayuda="Grados decimales, p. ej. 2.2041"
+        />
+        <EntradaTexto
+          id="apiario-longitud"
+          etiqueta="Longitud"
+          tipo="number"
+          valor={b.longitud}
+          alCambiar={campo('longitud')}
+          error={errores['longitud']}
+          ayuda="Grados decimales, p. ej. -75.9731"
+        />
+        <EntradaTexto
+          id="apiario-altitud"
+          etiqueta="Altitud (m)"
+          tipo="number"
+          valor={b.altitudMetros}
+          alCambiar={campo('altitudMetros')}
+          error={errores['altitudMetros']}
+        />
       </div>
       <CampoPanel id="apiario-notas" etiqueta="Notas" error={errores['notas']}>
-        <textarea id="apiario-notas" className="entrada" value={b.notas} maxLength={2_000} onChange={(e) => setB((p) => ({ ...p, notas: e.target.value }))} />
+        <textarea
+          id="apiario-notas"
+          className="entrada"
+          value={b.notas}
+          maxLength={2_000}
+          onChange={(e) => setB((p) => ({ ...p, notas: e.target.value }))}
+        />
       </CampoPanel>
       {error ? (
         <Aviso tipo="error" rol="alert">
@@ -368,7 +434,14 @@ function FormularioColmena({
           origen: existente.origen ?? '',
           notas: existente.notas ?? '',
         }
-      : { codigo: '', apiarioId: apiarioInicial, estado: 'ACTIVA', instaladaEn: '', origen: '', notas: '' },
+      : {
+          codigo: '',
+          apiarioId: apiarioInicial,
+          estado: 'ACTIVA',
+          instaladaEn: '',
+          origen: '',
+          notas: '',
+        },
   );
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -407,14 +480,29 @@ function FormularioColmena({
       <h3>{existente ? `Editar colmena ${existente.codigo}` : 'Nueva colmena'}</h3>
       {existente && existente.registros > 0 ? (
         <p className="texto-suave">
-          Tiene {existente.registros} registros. Su historial se conserva aunque cambie de
-          apiario o de estado.
+          Tiene {existente.registros} registros. Su historial se conserva aunque cambie de apiario o
+          de estado.
         </p>
       ) : null}
       <div className="formulario-rejilla">
-        <EntradaTexto id="colmena-codigo" etiqueta="Código rotulado" valor={b.codigo} alCambiar={campo('codigo')} error={errores['codigo']} requerido maximo={30} ayuda="Se guarda en mayúsculas, p. ej. BO-01" />
+        <EntradaTexto
+          id="colmena-codigo"
+          etiqueta="Código rotulado"
+          valor={b.codigo}
+          alCambiar={campo('codigo')}
+          error={errores['codigo']}
+          requerido
+          maximo={30}
+          ayuda="Se guarda en mayúsculas, p. ej. BO-01"
+        />
         <CampoPanel id="colmena-apiario" etiqueta="Apiario *" error={errores['apiarioId']}>
-          <select id="colmena-apiario" className="entrada" value={b.apiarioId} onChange={(e) => campo('apiarioId')(e.target.value)} required>
+          <select
+            id="colmena-apiario"
+            className="entrada"
+            value={b.apiarioId}
+            onChange={(e) => campo('apiarioId')(e.target.value)}
+            required
+          >
             <option value="">Elija…</option>
             {activos.map((a) => (
               <option key={a.id} value={a.id}>
@@ -424,7 +512,12 @@ function FormularioColmena({
           </select>
         </CampoPanel>
         <CampoPanel id="colmena-estado" etiqueta="Estado" error={errores['estado']}>
-          <select id="colmena-estado" className="entrada" value={b.estado} onChange={(e) => setB((p) => ({ ...p, estado: e.target.value as EstadoColmena }))}>
+          <select
+            id="colmena-estado"
+            className="entrada"
+            value={b.estado}
+            onChange={(e) => setB((p) => ({ ...p, estado: e.target.value as EstadoColmena }))}
+          >
             {ESTADOS_COLMENA.map((e) => (
               <option key={e} value={e}>
                 {ETIQUETAS.estadoColmena[e]}
@@ -432,11 +525,32 @@ function FormularioColmena({
             ))}
           </select>
         </CampoPanel>
-        <EntradaTexto id="colmena-instalada" etiqueta="Fecha de instalación" tipo="date" valor={b.instaladaEn} alCambiar={campo('instaladaEn')} error={errores['instaladaEn']} />
-        <EntradaTexto id="colmena-origen" etiqueta="Origen" valor={b.origen} alCambiar={campo('origen')} error={errores['origen']} maximo={120} ayuda="Enjambre, división, núcleo comprado…" />
+        <EntradaTexto
+          id="colmena-instalada"
+          etiqueta="Fecha de instalación"
+          tipo="date"
+          valor={b.instaladaEn}
+          alCambiar={campo('instaladaEn')}
+          error={errores['instaladaEn']}
+        />
+        <EntradaTexto
+          id="colmena-origen"
+          etiqueta="Origen"
+          valor={b.origen}
+          alCambiar={campo('origen')}
+          error={errores['origen']}
+          maximo={120}
+          ayuda="Enjambre, división, núcleo comprado…"
+        />
       </div>
       <CampoPanel id="colmena-notas" etiqueta="Notas" error={errores['notas']}>
-        <textarea id="colmena-notas" className="entrada" value={b.notas} maxLength={2_000} onChange={(e) => setB((p) => ({ ...p, notas: e.target.value }))} />
+        <textarea
+          id="colmena-notas"
+          className="entrada"
+          value={b.notas}
+          maxLength={2_000}
+          onChange={(e) => setB((p) => ({ ...p, notas: e.target.value }))}
+        />
       </CampoPanel>
       {error ? (
         <Aviso tipo="error" rol="alert">
@@ -477,7 +591,10 @@ export default function PaginaEstructura() {
       setApiarios(a);
       setColmenas(c);
     } catch (e) {
-      setMensaje({ tipo: 'error', texto: e instanceof ErrorApi ? e.message : 'No se pudo cargar.' });
+      setMensaje({
+        tipo: 'error',
+        texto: e instanceof ErrorApi ? e.message : 'No se pudo cargar.',
+      });
     }
   }, [filtroApiario]);
 
@@ -509,7 +626,10 @@ export default function PaginaEstructura() {
           : `«${a.nombre}» activado de nuevo.`,
       );
     } catch (e) {
-      setMensaje({ tipo: 'error', texto: e instanceof ErrorApi ? e.message : 'No se pudo cambiar.' });
+      setMensaje({
+        tipo: 'error',
+        texto: e instanceof ErrorApi ? e.message : 'No se pudo cambiar.',
+      });
     }
   };
 
@@ -519,7 +639,10 @@ export default function PaginaEstructura() {
       await apiJson(`/colmenas/${c.id}`, { method: 'PATCH', body: JSON.stringify({ estado }) });
       terminar(`Colmena ${c.codigo}: ${ETIQUETAS.estadoColmena[estado]}.`);
     } catch (e) {
-      setMensaje({ tipo: 'error', texto: e instanceof ErrorApi ? e.message : 'No se pudo cambiar.' });
+      setMensaje({
+        tipo: 'error',
+        texto: e instanceof ErrorApi ? e.message : 'No se pudo cambiar.',
+      });
     }
   };
 
@@ -665,7 +788,9 @@ export default function PaginaEstructura() {
                         id={`estado-colmena-${c.id}`}
                         className="entrada"
                         value={c.estado}
-                        onChange={(e) => void cambiarEstadoColmena(c, e.target.value as EstadoColmena)}
+                        onChange={(e) =>
+                          void cambiarEstadoColmena(c, e.target.value as EstadoColmena)
+                        }
                       >
                         {ESTADOS_COLMENA.map((e) => (
                           <option key={e} value={e}>

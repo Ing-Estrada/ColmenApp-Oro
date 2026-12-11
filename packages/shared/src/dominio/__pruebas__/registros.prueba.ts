@@ -86,9 +86,7 @@ describe('RF-02 · registro de cosecha', () => {
   });
 
   it('rechaza cantidades no positivas', () => {
-    expect(esquemaRegistroCosecha.safeParse({ ...cosechaMiel, cantidadKg: 0 }).success).toBe(
-      false,
-    );
+    expect(esquemaRegistroCosecha.safeParse({ ...cosechaMiel, cantidadKg: 0 }).success).toBe(false);
   });
 });
 

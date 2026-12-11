@@ -42,7 +42,10 @@ function Inicio() {
       colmenas,
       tareas,
       ultima: ultima?.valor ?? null,
-      borrador: borrador && colmenaBorrador && tieneDatos(borrador.valores) ? { borrador, colmena: colmenaBorrador } : null,
+      borrador:
+        borrador && colmenaBorrador && tieneDatos(borrador.valores)
+          ? { borrador, colmena: colmenaBorrador }
+          : null,
     };
   }, []);
 

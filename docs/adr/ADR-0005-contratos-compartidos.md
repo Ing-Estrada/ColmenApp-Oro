@@ -40,12 +40,14 @@ El enfoque idiomático de NestJS.
 ## Consecuencias
 
 **Favorables**
+
 - Una sola definición de cada regla. Cambiarla rompe la compilación en ambos extremos, que es el momento correcto para enterarse.
 - Los tipos se derivan del esquema con `z.infer`, de modo que no pueden desincronizarse del validador.
 - Las reglas de dominio se prueban en aislamiento, sin levantar la API ni la base de datos: `packages/shared/src/dominio/__pruebas__/`.
 - Los catálogos cerrados habilitan directamente la interfaz de campo sin teclado, que es un requisito de usabilidad (RNF-01).
 
 **Desfavorables**
+
 - Añade un paquete al monorepo y un paso de compilación previo a la API y la PWA. Turborepo lo gestiona, pero el grafo de dependencias deja de ser trivial.
 - Las reglas que necesitan consultar la base de datos —por ejemplo, que la colmena exista— no pueden vivir aquí. Residen en la capa de aplicación de la API, y la frontera entre ambos tipos de validación debe respetarse para que el paquete compartido siga siendo puro.
 

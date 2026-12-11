@@ -2,11 +2,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { type TokenAcceso, esquemaTokenAcceso } from '@colmenapp/shared';
-import {
-  CONFIGURACION,
-  type Configuracion,
-  duracionAMs,
-} from '../../configuracion/configuracion';
+import { CONFIGURACION, type Configuracion, duracionAMs } from '../../configuracion/configuracion';
 
 /**
  * Emisión y verificación de tokens (RF-06, docs/04 sección 2).

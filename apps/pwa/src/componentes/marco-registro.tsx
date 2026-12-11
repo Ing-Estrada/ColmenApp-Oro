@@ -209,7 +209,11 @@ export function PaginaRegistro({
       {!colmenaId ? (
         <SelectorColmena titulo={titulo} />
       ) : colmena === undefined ? (
-        <MarcoCampo titulo={titulo} migas={[{ etiqueta: 'Apiarios', href: '/' }, { etiqueta: titulo }]} listo={false}>
+        <MarcoCampo
+          titulo={titulo}
+          migas={[{ etiqueta: 'Apiarios', href: '/' }, { etiqueta: titulo }]}
+          listo={false}
+        >
           <Esqueleto forma="formulario" />
         </MarcoCampo>
       ) : colmena === null ? (
@@ -263,8 +267,8 @@ export function Confirmacion({
         Guardado en el dispositivo
       </h2>
       <p>
-        {ETIQUETAS.tipoRegistro[tipo]} de la colmena <strong>{colmena.codigo}</strong>. Puede
-        cerrar la colmena y seguir: se enviará solo cuando haya señal.
+        {ETIQUETAS.tipoRegistro[tipo]} de la colmena <strong>{colmena.codigo}</strong>. Puede cerrar
+        la colmena y seguir: se enviará solo cuando haya señal.
       </p>
       {datos ? <IndicadorEstado estado={datos.estado} /> : null}
 
@@ -389,7 +393,11 @@ export function DescartarBorrador({
   return (
     <>
       <div>
-        <button type="button" className="boton boton--texto boton--peligro" onClick={() => setAbierta(true)}>
+        <button
+          type="button"
+          className="boton boton--texto boton--peligro"
+          onClick={() => setAbierta(true)}
+        >
           Descartar borrador
         </button>
       </div>
@@ -399,7 +407,11 @@ export function DescartarBorrador({
         alCerrar={() => setAbierta(false)}
         acciones={
           <>
-            <button type="button" className="boton boton--primario" onClick={() => setAbierta(false)}>
+            <button
+              type="button"
+              className="boton boton--primario"
+              onClick={() => setAbierta(false)}
+            >
               No, conservarlo
             </button>
             <button

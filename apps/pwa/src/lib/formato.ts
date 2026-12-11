@@ -91,7 +91,13 @@ export interface ElementoHistorial {
 export function valoresDeVista(r: RegistroVista): ValoresRegistro | null {
   switch (r.tipo) {
     case 'DIAGNOSTICO':
-      if (!r.estadoCamaraCria || r.numeroCuadros === null || !r.postura || !r.reservasMiel || !r.temperamento) {
+      if (
+        !r.estadoCamaraCria ||
+        r.numeroCuadros === null ||
+        !r.postura ||
+        !r.reservasMiel ||
+        !r.temperamento
+      ) {
         return null;
       }
       return {

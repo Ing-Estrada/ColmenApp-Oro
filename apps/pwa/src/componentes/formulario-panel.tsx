@@ -59,7 +59,12 @@ export function EntradaTexto({
   autocompletar?: string;
 }) {
   return (
-    <CampoPanel id={id} etiqueta={requerido ? `${etiqueta} *` : etiqueta} error={error} {...(ayuda ? { ayuda } : {})}>
+    <CampoPanel
+      id={id}
+      etiqueta={requerido ? `${etiqueta} *` : etiqueta}
+      error={error}
+      {...(ayuda ? { ayuda } : {})}
+    >
       {/* Los números van en un campo de texto con teclado decimal: un campo
           `type="number"` rechaza la coma decimal («2,2041») según el idioma
           del navegador, y en Colombia es la forma habitual de escribirlos.

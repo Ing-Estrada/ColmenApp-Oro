@@ -28,12 +28,7 @@ export interface ValoresInspeccion {
 }
 
 export type ClavePaso =
-  | 'estadoCamaraCria'
-  | 'numeroCuadros'
-  | 'postura'
-  | 'reservasMiel'
-  | 'temperamento'
-  | 'cierre';
+  'estadoCamaraCria' | 'numeroCuadros' | 'postura' | 'reservasMiel' | 'temperamento' | 'cierre';
 
 export interface DefinicionPaso {
   readonly clave: ClavePaso;
@@ -117,8 +112,7 @@ export function pasosFaltantes(v: ValoresInspeccion): DefinicionPaso[] {
 }
 
 export function respuestasDadas(v: ValoresInspeccion): number {
-  return PASOS_INSPECCION.filter((p, i) => p.clave !== 'cierre' && pasoRespondido(i + 1, v))
-    .length;
+  return PASOS_INSPECCION.filter((p, i) => p.clave !== 'cierre' && pasoRespondido(i + 1, v)).length;
 }
 
 /**
@@ -126,13 +120,16 @@ export function respuestasDadas(v: ValoresInspeccion): number {
  * la de inicio de la visita, no la del guardado: si la inspección se reanuda
  * horas después, el registro conserva cuándo se observó la colmena.
  */
-export function aRegistroDiagnostico(b: {
-  id: string;
-  colmenaId: string;
-  iniciadoEn: string;
-  coordenadas: Coordenadas | null;
-  valores: ValoresInspeccion;
-}, ahora: Date): Partial<RegistroCampo> & { tipo: 'DIAGNOSTICO' } {
+export function aRegistroDiagnostico(
+  b: {
+    id: string;
+    colmenaId: string;
+    iniciadoEn: string;
+    coordenadas: Coordenadas | null;
+    valores: ValoresInspeccion;
+  },
+  ahora: Date,
+): Partial<RegistroCampo> & { tipo: 'DIAGNOSTICO' } {
   const v = b.valores;
   const notas = v.notas?.trim();
   return {

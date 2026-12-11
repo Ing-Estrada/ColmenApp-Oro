@@ -6,12 +6,12 @@
 
 Del formulario de levantamiento:
 
-| Pregunta | Respuesta del cliente |
-|---|---|
-| ¿Desde dónde se usará? | En el campo |
-| ¿Debe funcionar sin internet? | Sí |
-| ¿En qué equipos se usará? | Computador de escritorio o portátil, celular Android |
-| ¿Celular iPhone? | No marcado |
+| Pregunta                                         | Respuesta del cliente                                                         |
+| ------------------------------------------------ | ----------------------------------------------------------------------------- |
+| ¿Desde dónde se usará?                           | En el campo                                                                   |
+| ¿Debe funcionar sin internet?                    | Sí                                                                            |
+| ¿En qué equipos se usará?                        | Computador de escritorio o portátil, celular Android                          |
+| ¿Celular iPhone?                                 | No marcado                                                                    |
 | ¿Qué le quita más tiempo o le causa más errores? | Llevar los registros en campo; sacar la libreta obliga a quitarse los guantes |
 
 Dos requisitos se combinan: funcionamiento sin red y uso en dos clases de dispositivo, sin iOS entre ellas.
@@ -37,12 +37,14 @@ Una **aplicación web progresiva (PWA)** construida con Next.js 15, instalable e
 ## Consecuencias
 
 **Favorables**
+
 - Una sola base de código para campo y oficina.
 - Despliegue inmediato: una corrección llega al apicultor al recargar.
 - Instalable sin tienda de aplicaciones ni cuenta de desarrollador.
 - El escritorio del administrador obtiene la misma aplicación sin trabajo adicional.
 
 **Desfavorables**
+
 - Sin iOS plenamente soportado. El cliente no lo pidió, pero si en el futuro aparece un iPhone, las limitaciones de almacenamiento y de notificaciones de Safari obligarían a revisar esta decisión.
 - El almacenamiento del navegador puede ser desalojado bajo presión de espacio. Mitigación: se solicita `navigator.storage.persist()`.
 - La Background Sync API no está disponible en todos los navegadores, por lo que la sincronización no puede depender de ella; se usa como refuerzo oportunista y los disparadores principales son los eventos de red y de apertura de la aplicación.

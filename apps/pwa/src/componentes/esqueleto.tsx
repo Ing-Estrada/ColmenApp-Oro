@@ -42,7 +42,9 @@ export function Esqueleto({
     const cantidad = forma === 'linea-tiempo' ? 3 : 2;
     bloques = Array.from({ length: cantidad }, (_, i) => (
       <div key={i} className="pila pila--compacta">
-        {forma === 'linea-tiempo' ? <div className="esqueleto__bloque esqueleto__bloque--linea" /> : null}
+        {forma === 'linea-tiempo' ? (
+          <div className="esqueleto__bloque esqueleto__bloque--linea" />
+        ) : null}
         <div className="esqueleto__bloque esqueleto__bloque--tarjeta" />
       </div>
     ));

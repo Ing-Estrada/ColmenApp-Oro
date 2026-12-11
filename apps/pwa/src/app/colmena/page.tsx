@@ -59,7 +59,8 @@ function Historial({ colmenaId, inspeccionar }: { colmenaId: string; inspecciona
         }
       })
       .catch((e: unknown) => {
-        if (vigente) setErrorRemoto(e instanceof ErrorApi ? e.message : 'No se pudo consultar el servidor.');
+        if (vigente)
+          setErrorRemoto(e instanceof ErrorApi ? e.message : 'No se pudo consultar el servidor.');
       });
     return () => {
       vigente = false;
@@ -94,7 +95,10 @@ function Historial({ colmenaId, inspeccionar }: { colmenaId: string; inspecciona
       ) : (
         <ol className="linea-tiempo">
           {elementos.map((e) => (
-            <li key={e.idCliente} className={`linea-tiempo__elemento linea-tiempo__elemento--${e.tipo}`}>
+            <li
+              key={e.idCliente}
+              className={`linea-tiempo__elemento linea-tiempo__elemento--${e.tipo}`}
+            >
               <div className="linea-tiempo__cabeza">
                 <strong>{ETIQUETAS.tipoRegistro[e.tipo]}</strong>
                 <span className="texto-suave">{formatearFechaHora(e.fechaEvento)}</span>
@@ -162,7 +166,11 @@ function OtroRegistro({ colmenaId, codigo }: { colmenaId: string; codigo: string
         <IconoMas />
         Otro
       </button>
-      <HojaInferior abierta={abierta} titulo={`Otro registro en ${codigo}`} alCerrar={() => setAbierta(false)}>
+      <HojaInferior
+        abierta={abierta}
+        titulo={`Otro registro en ${codigo}`}
+        alCerrar={() => setAbierta(false)}
+      >
         <EnlaceCampo
           href={`/registro/cosecha?colmena=${colmenaId}`}
           className="accion-grande"
@@ -207,7 +215,11 @@ function Colmena() {
 
   if (datos && !datos.colmena) {
     return (
-      <MarcoCampo titulo="Colmena" migas={[{ etiqueta: 'Apiarios', href: '/' }, { etiqueta: 'Colmena' }]} navegacion>
+      <MarcoCampo
+        titulo="Colmena"
+        migas={[{ etiqueta: 'Apiarios', href: '/' }, { etiqueta: 'Colmena' }]}
+        navegacion
+      >
         <EstadoError
           titulo="No se encontró la colmena"
           causa="No está en el catálogo de este teléfono. Vuelva a Apiarios y elíjala de la lista."
@@ -228,7 +240,9 @@ function Colmena() {
       titulo={colmena ? `Colmena ${codigo}` : 'Colmena'}
       migas={[
         { etiqueta: 'Apiarios', href: '/' },
-        ...(colmena ? [{ etiqueta: colmena.apiarioNombre, href: `/apiario?id=${colmena.apiarioId}` }] : []),
+        ...(colmena
+          ? [{ etiqueta: colmena.apiarioNombre, href: `/apiario?id=${colmena.apiarioId}` }]
+          : []),
         { etiqueta: colmena ? codigo : 'Colmena' },
       ]}
       {...(colmena ? { identidad: { codigo, apiario: colmena.apiarioNombre } } : {})}
@@ -239,7 +253,9 @@ function Colmena() {
             accionFija: (
               <div className="barra-accion__fila barra-accion__fila--pares">
                 <EnlaceCampo href={inspeccionar} className="boton boton--primario">
-                  {paso ? `Continuar inspección (${String(paso)}/${String(TOTAL_PASOS)})` : 'Inspeccionar'}
+                  {paso
+                    ? `Continuar inspección (${String(paso)}/${String(TOTAL_PASOS)})`
+                    : 'Inspeccionar'}
                   <IconoFlecha />
                 </EnlaceCampo>
                 <OtroRegistro colmenaId={id} codigo={codigo} />

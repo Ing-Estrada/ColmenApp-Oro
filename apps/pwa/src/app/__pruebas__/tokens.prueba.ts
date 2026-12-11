@@ -22,7 +22,12 @@ function bloque(selector: string): string {
 }
 
 function tokens(texto: string): Map<string, string> {
-  return new Map([...texto.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1] ?? '', (m[2] ?? '').trim()]));
+  return new Map(
+    [...texto.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map((m) => [
+      m[1] ?? '',
+      (m[2] ?? '').trim(),
+    ]),
+  );
 }
 
 const base = tokens(bloque(':root'));
@@ -61,7 +66,8 @@ describe('Contraste de los temas (WCAG 2.1)', () => {
   for (const [nombre, t] of Object.entries(temas)) {
     const color = (clave: string) => {
       const valor = t.get(`--color-${clave}`);
-      if (!valor?.startsWith('#')) throw new Error(`${nombre}: --color-${clave} no es un color hexadecimal`);
+      if (!valor?.startsWith('#'))
+        throw new Error(`${nombre}: --color-${clave} no es un color hexadecimal`);
       return valor;
     };
 
@@ -88,12 +94,15 @@ describe('Contraste de los temas (WCAG 2.1)', () => {
 });
 
 /** La hoja sin los bloques de tokens, que es donde no puede haber literales. */
-const reglas = css.replace(/:root(\[data-[a-z]+='[a-z-]+'\])?(:not\(\[data-movimiento\]\))?\s*\{[^}]*\}/g, '');
+const reglas = css.replace(
+  /:root(\[data-[a-z]+='[a-z-]+'\])?(:not\(\[data-movimiento\]\))?\s*\{[^}]*\}/g,
+  '',
+);
 
 function declaraciones(propiedad: RegExp): string[] {
-  return [...reglas.matchAll(new RegExp(`(?:^|[;{\\s])(${propiedad.source}):\\s*([^;{}]+);`, 'gm'))].map(
-    (m) => `${m[1] ?? ''}: ${(m[2] ?? '').trim()}`,
-  );
+  return [
+    ...reglas.matchAll(new RegExp(`(?:^|[;{\\s])(${propiedad.source}):\\s*([^;{}]+);`, 'gm')),
+  ].map((m) => `${m[1] ?? ''}: ${(m[2] ?? '').trim()}`);
 }
 
 describe('Sin valores fuera de los tokens', () => {
@@ -103,12 +112,14 @@ describe('Sin valores fuera de los tokens', () => {
   });
 
   it('tamaños de letra y pesos', () => {
-    for (const d of declaraciones(/font-size/)) expect(d).toMatch(/var\(--texto-[a-z0-9-]+\)|inherit/);
+    for (const d of declaraciones(/font-size/))
+      expect(d).toMatch(/var\(--texto-[a-z0-9-]+\)|inherit/);
     for (const d of declaraciones(/font-weight/)) expect(d).toMatch(/var\(--peso-[a-z]+\)/);
   });
 
   it('espaciado y radios', () => {
-    const permitido = /^(?:var\(--[a-z0-9-]+(?:,[^)]*)?\)|calc\(.*var\(--.*\)|0|auto|-1px|env\([^)]*\)|\s)+$/;
+    const permitido =
+      /^(?:var\(--[a-z0-9-]+(?:,[^)]*)?\)|calc\(.*var\(--.*\)|0|auto|-1px|env\([^)]*\)|\s)+$/;
     for (const d of declaraciones(/padding|margin|gap|padding-[a-z]+|margin-[a-z]+/)) {
       const valor = d.slice(d.indexOf(':') + 1).trim();
       expect(valor, d).toMatch(permitido);
@@ -136,7 +147,8 @@ describe('Animación solo de transform y opacity', () => {
     expect(fotogramas.length).toBeGreaterThan(5);
     for (const [, nombre, cuerpo] of fotogramas) {
       const propiedades = [...(cuerpo ?? '').matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
-      for (const p of propiedades) expect(['transform', 'opacity'], `@keyframes ${String(nombre)}`).toContain(p);
+      for (const p of propiedades)
+        expect(['transform', 'opacity'], `@keyframes ${String(nombre)}`).toContain(p);
     }
   });
 
@@ -148,7 +160,13 @@ describe('Animación solo de transform y opacity', () => {
 
   it('el movimiento reducido anula las duraciones', () => {
     const reducido = tokens(bloque(":root[data-movimiento='reducido']"));
-    for (const clave of ['--dur-micro', '--dur-corta', '--dur-pantalla', '--dur-larga', '--dur-maxima']) {
+    for (const clave of [
+      '--dur-micro',
+      '--dur-corta',
+      '--dur-pantalla',
+      '--dur-larga',
+      '--dur-maxima',
+    ]) {
       expect(reducido.get(clave)).toBe('1ms');
     }
     expect(reducido.get('--desplazamiento-transicion')).toBe('0px');

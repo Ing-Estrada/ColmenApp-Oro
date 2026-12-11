@@ -77,7 +77,9 @@ test('ingreso con señal y preparación para trabajar sin ella', async () => {
 
 test('inspección completa en modo avión: retroceso, salida y reanudación del borrador', async () => {
   await contexto.setOffline(true);
-  await expect(pagina.getByText('Sin conexión · los datos se guardan en el dispositivo')).toBeVisible();
+  await expect(
+    pagina.getByText('Sin conexión · los datos se guardan en el dispositivo'),
+  ).toBeVisible();
 
   await pagina.getByRole('link', { name: /^Apiario Dos/ }).tap();
   await expect(pagina.getByRole('heading', { name: 'Colmenas' })).toBeVisible();
@@ -91,8 +93,12 @@ test('inspección completa en modo avión: retroceso, salida y reanudación del 
   await expect(paso(1)).toBeVisible();
   await identidadVisible();
   // Migas colapsadas: el nivel actual y su padre, siempre a la vista.
-  await expect(pagina.getByRole('navigation', { name: 'Ubicación' }).getByText('Inspección')).toBeVisible();
-  await expect(pagina.getByRole('navigation', { name: 'Ubicación' }).getByRole('link', { name: codigo })).toBeVisible();
+  await expect(
+    pagina.getByRole('navigation', { name: 'Ubicación' }).getByText('Inspección'),
+  ).toBeVisible();
+  await expect(
+    pagina.getByRole('navigation', { name: 'Ubicación' }).getByRole('link', { name: codigo }),
+  ).toBeVisible();
 
   // Las escalas avanzan solas al elegir, y cada paso se guarda en el teléfono.
   await pagina.getByRole('radio', { name: 'Bueno' }).tap();
@@ -108,7 +114,10 @@ test('inspección completa en modo avión: retroceso, salida y reanudación del 
   await expect(paso(2)).toBeVisible();
   await pagina.getByRole('button', { name: 'Atrás' }).tap();
   await expect(paso(1)).toBeVisible();
-  await expect(pagina.getByRole('radio', { name: 'Bueno' })).toHaveAttribute('aria-checked', 'true');
+  await expect(pagina.getByRole('radio', { name: 'Bueno' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await pagina.getByRole('button', { name: 'Siguiente' }).tap();
   await expect(paso(3)).toBeVisible();
 
@@ -124,10 +133,14 @@ test('inspección completa en modo avión: retroceso, salida y reanudación del 
   await pagina.close();
   pagina = nueva;
   await pagina.goto('/');
-  const continuar = pagina.locator('main').getByRole('link', { name: `Continuar inspección de ${codigo}` });
+  const continuar = pagina
+    .locator('main')
+    .getByRole('link', { name: `Continuar inspección de ${codigo}` });
   await expect(continuar).toBeVisible();
   // Es lo primero que se ofrece, antes que cualquier otra acción.
-  await expect(pagina.locator('main a').first()).toHaveText(new RegExp(`Continuar inspección de ${codigo}`));
+  await expect(pagina.locator('main a').first()).toHaveText(
+    new RegExp(`Continuar inspección de ${codigo}`),
+  );
   await continuar.tap();
   await expect(paso(3)).toBeVisible();
   await identidadVisible();
@@ -152,7 +165,9 @@ test('inspección completa en modo avión: retroceso, salida y reanudación del 
   await pagina.getByRole('textbox', { name: 'Notas' }).fill('Revisar el piso en la próxima visita');
   await pagina.getByRole('button', { name: `Guardar en ${codigo}` }).tap();
   await expect(pagina.getByRole('heading', { name: 'Guardado en el dispositivo' })).toBeVisible();
-  await expect(pagina.getByRole('button', { name: /1 registro pendiente de enviar/ })).toBeVisible();
+  await expect(
+    pagina.getByRole('button', { name: /1 registro pendiente de enviar/ }),
+  ).toBeVisible();
   // Regresión: la nota escrita justo antes de guardar revivía el borrador, y
   // Apiarios ofrecía «Continuar» una inspección ya guardada.
   expect(await borradoresEnElTelefono(), 'borradores tras guardar la inspección').toBe(0);
@@ -168,7 +183,9 @@ test('recuperación de un error de envío y sincronización posterior', async ()
   await expect(
     pagina.getByText('No se pudo conectar con el servidor. Todo sigue guardado en el teléfono.'),
   ).toBeVisible();
-  await expect(pagina.getByRole('button', { name: /1 registro pendiente de enviar/ })).toBeAttached();
+  await expect(
+    pagina.getByRole('button', { name: /1 registro pendiente de enviar/ }),
+  ).toBeAttached();
 
   // El servidor se recupera: el mismo botón lo envía.
   await contexto.unroute(API_LOTE);
@@ -178,8 +195,12 @@ test('recuperación de un error de envío y sincronización posterior', async ()
   await expect(pagina.getByRole('button', { name: /Todo está enviado/ })).toBeVisible();
 
   await pagina.getByRole('link', { name: `Otro registro en ${codigo}` }).tap();
-  await expect(pagina.locator('.linea-tiempo__elemento').first().getByText('Sincronizado')).toBeVisible();
-  await expect(pagina.locator('.linea-tiempo__elemento').first().getByText('12 cuadros')).toBeVisible();
+  await expect(
+    pagina.locator('.linea-tiempo__elemento').first().getByText('Sincronizado'),
+  ).toBeVisible();
+  await expect(
+    pagina.locator('.linea-tiempo__elemento').first().getByText('12 cuadros'),
+  ).toBeVisible();
 });
 
 test('descartar un borrador pide confirmación y se puede deshacer durante 5 s', async () => {
@@ -191,7 +212,9 @@ test('descartar un borrador pide confirmación y se puede deshacer durante 5 s',
   await expect(pagina.getByRole('button', { name: 'Descartar borrador' })).toBeVisible();
 
   await pagina.getByRole('button', { name: 'Descartar borrador' }).tap();
-  await expect(pagina.getByRole('heading', { name: '¿Descartar el borrador de cosecha?' })).toBeVisible();
+  await expect(
+    pagina.getByRole('heading', { name: '¿Descartar el borrador de cosecha?' }),
+  ).toBeVisible();
   await pagina.getByRole('button', { name: 'Sí, descartar' }).tap();
   await expect(pagina.getByText(`Borrador de cosecha de ${codigo} descartado`)).toBeVisible();
   await pagina.getByRole('button', { name: 'Deshacer' }).tap();
@@ -256,8 +279,14 @@ test('registro rechazado: revisión con la causa y decisión del usuario, sin de
 /** Elementos tocables visibles con menos de 56 × 56 px. */
 async function objetivosPequenos(): Promise<string[]> {
   return pagina.evaluate(() => {
-    const visibles = [...document.querySelectorAll<HTMLElement>('a, button, [role="radio"], input, select, textarea')]
-      .filter((el) => !el.closest('dialog:not([open])') && !el.classList.contains('saltar-contenido'))
+    const visibles = [
+      ...document.querySelectorAll<HTMLElement>(
+        'a, button, [role="radio"], input, select, textarea',
+      ),
+    ]
+      .filter(
+        (el) => !el.closest('dialog:not([open])') && !el.classList.contains('saltar-contenido'),
+      )
       .filter((el) => {
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -269,7 +298,10 @@ async function objetivosPequenos(): Promise<string[]> {
         if (el instanceof HTMLInputElement && el.type === 'checkbox') return false;
         return r.width < 55.5 || r.height < 55.5;
       })
-      .map((el) => `${el.tagName.toLowerCase()} «${(el.textContent ?? el.getAttribute('aria-label') ?? '').trim().slice(0, 40)}» ${Math.round(el.getBoundingClientRect().width)}×${Math.round(el.getBoundingClientRect().height)}`);
+      .map(
+        (el) =>
+          `${el.tagName.toLowerCase()} «${(el.textContent ?? el.getAttribute('aria-label') ?? '').trim().slice(0, 40)}» ${Math.round(el.getBoundingClientRect().width)}×${Math.round(el.getBoundingClientRect().height)}`,
+      );
   });
 }
 
@@ -322,7 +354,10 @@ test('objetivos táctiles de 56 px y acción principal en la zona del pulgar', a
     if (p.conAccion) await accionEnTercioInferior();
   }
   const separacion = await pagina.goto('/cuenta').then(() =>
-    pagina.locator('.opciones').first().evaluate((el) => parseFloat(getComputedStyle(el).columnGap)),
+    pagina
+      .locator('.opciones')
+      .first()
+      .evaluate((el) => parseFloat(getComputedStyle(el).columnGap)),
   );
   expect(separacion).toBeGreaterThanOrEqual(12);
 });
@@ -347,7 +382,9 @@ test('la navegación inferior no se mueve mientras la pantalla nueva entra', asy
   await pagina.locator('.colmena-boton').first().tap();
   await expect(pagina.getByRole('heading', { name: 'Qué se le ha hecho' })).toBeVisible();
   await pagina.waitForTimeout(2_100);
-  const posiciones = await pagina.evaluate(() => (window as unknown as { posiciones: number[] }).posiciones);
+  const posiciones = await pagina.evaluate(
+    () => (window as unknown as { posiciones: number[] }).posiciones,
+  );
   const distintas = [...new Set(posiciones)];
   expect(distintas, `posiciones de la navegación: ${distintas.join(', ')} px`).toHaveLength(1);
 });
@@ -357,7 +394,9 @@ test('texto al 200 %: nada se desborda ni queda fuera de alcance', async () => {
     await pagina.goto(ruta);
     await pagina.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     await pagina.waitForTimeout(300);
-    const desborde = await pagina.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const desborde = await pagina.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
     expect(desborde, `${ruta}: desborde horizontal en px`).toBeLessThanOrEqual(1);
   }
   await pagina.goto('/');
@@ -366,7 +405,9 @@ test('texto al 200 %: nada se desborda ni queda fuera de alcance', async () => {
   await pagina.getByRole('link', { name: /^Inspeccionar|^Continuar inspección/ }).tap();
   await pagina.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   await pagina.waitForTimeout(300);
-  expect(await pagina.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+  expect(
+    await pagina.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(1);
   await expect(pagina.getByRole('button', { name: 'Siguiente' })).toBeInViewport();
 });
 
@@ -432,7 +473,9 @@ test('rendimiento: el cambio de paso con la CPU 4 veces más lenta', async () =>
   await pagina.getByRole('radio', { name: 'Bueno' }).tap();
   await expect(pagina.locator('.pasos__texto', { hasText: 'Paso 2 de 6' })).toBeVisible();
   await pagina.waitForTimeout(1_200);
-  const cuadros = await pagina.evaluate(() => (window as unknown as { cuadros: number[] }).cuadros.slice(1));
+  const cuadros = await pagina.evaluate(() =>
+    (window as unknown as { cuadros: number[] }).cuadros.slice(1),
+  );
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 
   const ordenados = [...cuadros].sort((a, b) => a - b);

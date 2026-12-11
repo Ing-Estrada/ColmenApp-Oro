@@ -94,9 +94,7 @@ export function cargarConfiguracion(): Configuracion {
     const faltantes = resultado.error.issues
       .map((i) => `  - ${i.path.join('.')}: ${i.message}`)
       .join('\n');
-    throw new Error(
-      `Configuración de entorno inválida. Revise su archivo .env:\n${faltantes}`,
-    );
+    throw new Error(`Configuración de entorno inválida. Revise su archivo .env:\n${faltantes}`);
   }
 
   const env = resultado.data;

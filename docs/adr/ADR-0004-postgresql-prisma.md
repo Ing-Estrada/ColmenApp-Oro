@@ -37,12 +37,14 @@ El sistema almacena registros de campo con coordenadas en EPSG:4326 (WGS-84), ta
 ## Consecuencias
 
 **Favorables**
+
 - Las reglas de negocio centrales residen en el motor y son verificables con un script de 13 pruebas.
 - Índices parciales y de trigrama atienden las consultas de reportes y la búsqueda tolerante a errores sin penalizar la escritura en campo.
 - `timestamptz` evita que un cambio de configuración del servidor desplace el historial.
 - El esquema de Prisma funciona como documentación viva del modelo.
 
 **Desfavorables**
+
 - El modelo queda repartido entre el esquema de Prisma y una migración SQL manual. Mitigación: la migración está comentada en detalle y `docs/03-modelo-de-datos.md` explica la división.
 - Los triggers son invisibles desde el cliente de Prisma: un `UPDATE` emitido por error falla en tiempo de ejecución, no en compilación. Mitigación: la matriz de permisos no concede el permiso y las pruebas lo verifican.
 - Operar PostgreSQL exige más del administrador que SQLite. Mitigación: `docs/07-despliegue-y-operacion.md` documenta respaldo, restauración y actualización paso a paso.

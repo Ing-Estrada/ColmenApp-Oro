@@ -93,9 +93,7 @@ describe('RF-07 · validación de la corrección contra el registro', () => {
   it('mantiene la regla cruzada producto/tipo de miel', () => {
     // Pasar de miel a polen sin borrar el tipo de miel deja un registro incoherente.
     expect(validarCorreccion(cosechaMiel, { producto: 'POLEN' }).valido).toBe(false);
-    expect(validarCorreccion(cosechaMiel, { producto: 'POLEN', tipoMiel: null }).valido).toBe(
-      true,
-    );
+    expect(validarCorreccion(cosechaMiel, { producto: 'POLEN', tipoMiel: null }).valido).toBe(true);
     // Y al revés: de polen a miel exige el tipo.
     const polen: ValoresRegistro = { ...cosechaMiel, producto: 'POLEN', tipoMiel: null };
     expect(validarCorreccion(polen, { producto: 'MIEL' }).valido).toBe(false);

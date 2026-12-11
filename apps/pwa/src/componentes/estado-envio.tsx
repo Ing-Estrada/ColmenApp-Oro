@@ -25,9 +25,10 @@ export function EstadoEnvio() {
   const cola = useLiveQuery(resumenCola, []);
   const [abierta, setAbierta] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [resultado, setResultado] = useState<{ tipo: 'exito' | 'error' | 'info'; texto: string } | null>(
-    null,
-  );
+  const [resultado, setResultado] = useState<{
+    tipo: 'exito' | 'error' | 'info';
+    texto: string;
+  } | null>(null);
 
   if (!cola) return null;
 
@@ -53,7 +54,11 @@ export function EstadoEnvio() {
     largo = `${plural(revision, 'registro requiere', 'registros requieren')} revisión.`;
   } else if (porEnviar > 0) {
     clase += ' chip-envio--pendiente';
-    icono = enLinea ? <IconoPunto tamano={TAMANO_ICONO.s} /> : <IconoSinRed tamano={TAMANO_ICONO.s} />;
+    icono = enLinea ? (
+      <IconoPunto tamano={TAMANO_ICONO.s} />
+    ) : (
+      <IconoSinRed tamano={TAMANO_ICONO.s} />
+    );
     const palabra = porEnviar === 1 ? 'pendiente' : 'pendientes';
     visible = `${String(porEnviar)} ${palabra}`;
     corto = (
@@ -76,7 +81,10 @@ export function EstadoEnvio() {
         texto: 'No se pudo conectar con el servidor. Todo sigue guardado en el teléfono.',
       });
     } else if (r.enviados + r.rechazados === 0) {
-      setResultado({ tipo: 'info', texto: 'No había nada por enviar, o la sesión necesita renovarse.' });
+      setResultado({
+        tipo: 'info',
+        texto: 'No había nada por enviar, o la sesión necesita renovarse.',
+      });
     } else {
       vibrar(VIBRACION.guardado);
       setResultado({
@@ -133,10 +141,16 @@ export function EstadoEnvio() {
         <p className="texto-medio">{largo}</p>
         {porEnviar > 0 ? (
           <ul className="lista-sin-estilo">
-            {cola.inspecciones ? <li>{plural(cola.inspecciones, 'inspección', 'inspecciones')}</li> : null}
+            {cola.inspecciones ? (
+              <li>{plural(cola.inspecciones, 'inspección', 'inspecciones')}</li>
+            ) : null}
             {cola.cosechas ? <li>{plural(cola.cosechas, 'cosecha', 'cosechas')}</li> : null}
-            {cola.sanidad ? <li>{plural(cola.sanidad, 'registro de sanidad', 'registros de sanidad')}</li> : null}
-            {cola.correcciones ? <li>{plural(cola.correcciones, 'corrección', 'correcciones')}</li> : null}
+            {cola.sanidad ? (
+              <li>{plural(cola.sanidad, 'registro de sanidad', 'registros de sanidad')}</li>
+            ) : null}
+            {cola.correcciones ? (
+              <li>{plural(cola.correcciones, 'corrección', 'correcciones')}</li>
+            ) : null}
           </ul>
         ) : null}
         {!enLinea ? (

@@ -56,9 +56,7 @@ export class AuditoriaServicio {
           dispositivoId: asiento.dispositivoId ?? null,
           // Prisma distingue el valor JSON nulo de la columna nula:
           // para dejar la columna vacía se usa Prisma.DbNull, no null.
-          detalle: asiento.detalle
-            ? (asiento.detalle as Prisma.InputJsonValue)
-            : Prisma.DbNull,
+          detalle: asiento.detalle ? (asiento.detalle as Prisma.InputJsonValue) : Prisma.DbNull,
         },
       });
     } catch (error) {

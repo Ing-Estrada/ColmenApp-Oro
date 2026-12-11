@@ -12,13 +12,7 @@ import { COLUMNAS_IMPORTACION, ESTADOS_COLMENA, ETIQUETAS } from '@colmenapp/sha
  * previa, antes de crear nada.
  */
 
-export type CampoImportacion =
-  | 'apiario'
-  | 'codigo'
-  | 'estado'
-  | 'instaladaEn'
-  | 'origen'
-  | 'notas';
+export type CampoImportacion = 'apiario' | 'codigo' | 'estado' | 'instaladaEn' | 'origen' | 'notas';
 
 /** Variantes aceptadas de cada encabezado, ya normalizadas (sin tildes ni mayúsculas). */
 const ALIAS: Record<CampoImportacion, readonly string[]> = {
@@ -35,7 +29,13 @@ const ALIAS: Record<CampoImportacion, readonly string[]> = {
     'n.o de colmena',
   ],
   estado: ['estado', 'estado de la colmena', 'estado colmena'],
-  instaladaEn: ['fecha de instalacion', 'fecha instalacion', 'instalada', 'instalacion', 'instalada en'],
+  instaladaEn: [
+    'fecha de instalacion',
+    'fecha instalacion',
+    'instalada',
+    'instalacion',
+    'instalada en',
+  ],
   origen: ['origen', 'procedencia'],
   notas: ['notas', 'nota', 'observaciones', 'observacion'],
 };
@@ -70,7 +70,13 @@ function valorDeCelda(celda: ExcelJS.Cell): string | Date | null {
   if (typeof v === 'string') return v.trim() || null;
   if (typeof v === 'number' || typeof v === 'boolean') return String(v);
   if (typeof v === 'object') {
-    if ('richText' in v) return v.richText.map((t) => t.text).join('').trim() || null;
+    if ('richText' in v)
+      return (
+        v.richText
+          .map((t) => t.text)
+          .join('')
+          .trim() || null
+      );
     if ('result' in v) {
       const r = v.result;
       if (r instanceof Date) return r;
@@ -92,7 +98,10 @@ function buscarEncabezados(
       const texto = valorDeCelda(celda);
       if (typeof texto !== 'string') return;
       const clave = normalizar(texto);
-      for (const [campo, alias] of Object.entries(ALIAS) as [CampoImportacion, readonly string[]][]) {
+      for (const [campo, alias] of Object.entries(ALIAS) as [
+        CampoImportacion,
+        readonly string[],
+      ][]) {
         if (alias.includes(clave) && ![...columnas.values()].includes(campo)) {
           columnas.set(columna, campo);
         }
@@ -177,7 +186,10 @@ export async function generarPlantillaColmenas(): Promise<Buffer> {
   ayuda.addRow([]);
   const filas: [string, string][] = [
     ['Apiario', 'Obligatorio. Si el apiario no existe en el sistema, se crea al importar.'],
-    ['Código', 'Obligatorio. El rótulo pintado en la colmena (por ejemplo BO-01). No puede repetirse.'],
+    [
+      'Código',
+      'Obligatorio. El rótulo pintado en la colmena (por ejemplo BO-01). No puede repetirse.',
+    ],
     ['Estado', `Opcional. ${estados.replaceAll(',', ', ')}. Si se deja vacío: Activa.`],
     ['Fecha de instalación', 'Opcional. Día en que se instaló la colmena (dd/mm/aaaa).'],
     ['Origen', 'Opcional. Por ejemplo: captura de enjambre, división, compra de núcleo.'],
@@ -189,11 +201,13 @@ export async function generarPlantillaColmenas(): Promise<Buffer> {
     fila.getCell(2).alignment = { wrapText: true, vertical: 'top' };
   }
   ayuda.addRow([]);
-  ayuda.addRow([
-    'Antes de importar',
-    'El sistema muestra una vista previa con el resultado de cada fila. No se crea nada ' +
-      'hasta que usted confirme, y si alguna fila tiene un error no se importa ninguna.',
-  ]).getCell(2).alignment = { wrapText: true, vertical: 'top' };
+  ayuda
+    .addRow([
+      'Antes de importar',
+      'El sistema muestra una vista previa con el resultado de cada fila. No se crea nada ' +
+        'hasta que usted confirme, y si alguna fila tiene un error no se importa ninguna.',
+    ])
+    .getCell(2).alignment = { wrapText: true, vertical: 'top' };
 
   return Buffer.from(await libro.xlsx.writeBuffer());
 }

@@ -19,34 +19,42 @@ Cómo se construye una pantalla de campo en ColmenApp Oro: qué componente usar 
 
 `MarcoCampo` (`src/componentes/marco-campo.tsx`) divide toda pantalla de campo en tres zonas:
 
-| Zona | Qué va | Qué no va |
-| --- | --- | --- |
-| Arriba | Migas y botón de volver, estado de envío, identidad de la colmena, aviso «Sin conexión» | Acciones principales: con el pulgar no se alcanzan |
-| Centro | El contenido | — |
-| Abajo, fijo (zona del pulgar) | `barra` (acciones de un formulario) o `accionFija` (la acción principal de la pantalla) sobre la navegación inferior | Acciones destructivas |
+| Zona                          | Qué va                                                                                                               | Qué no va                                          |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Arriba                        | Migas y botón de volver, estado de envío, identidad de la colmena, aviso «Sin conexión»                              | Acciones principales: con el pulgar no se alcanzan |
+| Centro                        | El contenido                                                                                                         | —                                                  |
+| Abajo, fijo (zona del pulgar) | `barra` (acciones de un formulario) o `accionFija` (la acción principal de la pantalla) sobre la navegación inferior | Acciones destructivas                              |
 
-| Propiedad | Para qué |
-| --- | --- |
-| `titulo` | Título de la pestaña y `<h1>` para lectores de pantalla |
-| `migas` | Ruta jerárquica; el último nivel va sin `href` |
-| `identidad` | Código, apiario, fecha y tarea; obligatoria en toda captura |
-| `barra` | Barra de acción de un formulario; reemplaza la navegación inferior |
-| `accionFija` | Acción principal de una pantalla de consulta («Inspeccionar BO-2007»), sobre la navegación |
-| `navegacion` | Muestra la navegación inferior: Apiarios, Actividades, Envíos, Cuenta |
-| `alPie` | Apoya el contenido abajo, en tareas lineales cortas |
-| `listo` | `true` cuando los datos ya están: entonces se restaura el desplazamiento |
-| `interceptarSalida` | Permite a un formulario pedir confirmación antes de salir por las migas |
+| Propiedad           | Para qué                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| `titulo`            | Título de la pestaña y `<h1>` para lectores de pantalla                                    |
+| `migas`             | Ruta jerárquica; el último nivel va sin `href`                                             |
+| `identidad`         | Código, apiario, fecha y tarea; obligatoria en toda captura                                |
+| `barra`             | Barra de acción de un formulario; reemplaza la navegación inferior                         |
+| `accionFija`        | Acción principal de una pantalla de consulta («Inspeccionar BO-2007»), sobre la navegación |
+| `navegacion`        | Muestra la navegación inferior: Apiarios, Actividades, Envíos, Cuenta                      |
+| `alPie`             | Apoya el contenido abajo, en tareas lineales cortas                                        |
+| `listo`             | `true` cuando los datos ya están: entonces se restaura el desplazamiento                   |
+| `interceptarSalida` | Permite a un formulario pedir confirmación antes de salir por las migas                    |
 
 El marco publica la altura del pie como `--alto-pie`, para que el contenido y los avisos temporales no queden debajo.
 
 ```tsx
 <MarcoCampo
   titulo={`Colmena ${codigo}`}
-  migas={[{ etiqueta: 'Apiarios', href: '/' }, { etiqueta: apiario, href: `/apiario?id=${apiarioId}` }, { etiqueta: codigo }]}
+  migas={[
+    { etiqueta: 'Apiarios', href: '/' },
+    { etiqueta: apiario, href: `/apiario?id=${apiarioId}` },
+    { etiqueta: codigo },
+  ]}
   identidad={{ codigo, apiario }}
   navegacion
   listo={datos !== undefined}
-  accionFija={<EnlaceCampo href={inspeccionar} className="boton boton--primario">Inspeccionar</EnlaceCampo>}
+  accionFija={
+    <EnlaceCampo href={inspeccionar} className="boton boton--primario">
+      Inspeccionar
+    </EnlaceCampo>
+  }
 >
   …
 </MarcoCampo>
@@ -70,13 +78,13 @@ Registrar en la colmena equivocada es el error más caro del dominio (UX-01). Po
 
 `useBorrador(colmenaId, tipo)` (`src/lib/borradores.ts`) es la única puerta para escribir lo capturado:
 
-| Función | Cuándo |
-| --- | --- |
-| `guardar(valores, paso)` | De inmediato: al elegir una opción o al avanzar de paso |
-| `guardarPronto(valores, paso)` | Tras 400 ms sin cambios: texto que se escribe o se dicta |
-| `completar(registro)` | Convertir el borrador en registro de la cola de envío |
-| `descartar()` | Borrar el borrador; devuelve lo borrado para «Deshacer» |
-| `fijarCoordenadas(c)` | Primera lectura buena del GPS; las siguientes no la reemplazan |
+| Función                        | Cuándo                                                         |
+| ------------------------------ | -------------------------------------------------------------- |
+| `guardar(valores, paso)`       | De inmediato: al elegir una opción o al avanzar de paso        |
+| `guardarPronto(valores, paso)` | Tras 400 ms sin cambios: texto que se escribe o se dicta       |
+| `completar(registro)`          | Convertir el borrador en registro de la cola de envío          |
+| `descartar()`                  | Borrar el borrador; devuelve lo borrado para «Deshacer»        |
+| `fijarCoordenadas(c)`          | Primera lectura buena del GPS; las siguientes no la reemplazan |
 
 **`completar` y `descartar` cancelan el guardado en espera y no admiten más** (UX-24). Antes, la nota dictada justo antes de «Guardar» revivía el borrador de un registro ya guardado, y Apiarios ofrecía «Continuar» algo terminado. Si el registro no se pudo guardar (por ejemplo, sin espacio), el borrador sigue y vuelve a guardar lo último capturado.
 
@@ -122,13 +130,13 @@ El aviso (`src/lib/avisos.ts`) vive fuera de React: sobrevive al cambio de panta
 
 ## 9. Movimiento
 
-| Uso | Token | Valor |
-| --- | --- | --- |
-| Presión, cambios de estado | `--dur-micro` | 150 ms |
-| Salidas, avisos | `--dur-corta` | 200 ms |
+| Uso                           | Token            | Valor  |
+| ----------------------------- | ---------------- | ------ |
+| Presión, cambios de estado    | `--dur-micro`    | 150 ms |
+| Salidas, avisos               | `--dur-corta`    | 200 ms |
 | Entrada de pantalla o de paso | `--dur-pantalla` | 250 ms |
-| Entrada de hoja, confirmación | `--dur-larga` | 300 ms |
-| Tope absoluto | `--dur-maxima` | 400 ms |
+| Entrada de hoja, confirmación | `--dur-larga`    | 300 ms |
+| Tope absoluto                 | `--dur-maxima`   | 400 ms |
 
 Curvas: `--curva-entrada` (desacelera) para lo que entra, `--curva-salida` (acelera) para lo que sale, y `--curva-estandar` para lo demás.
 
@@ -142,29 +150,29 @@ Reglas:
 
 ## 10. Los siete estados
 
-| Estado | Componente | Regla |
-| --- | --- | --- |
-| Carga | `Esqueleto` (`lista`, `rejilla`, `linea-tiempo`, `formulario`) o `PantallaCarga` | Solo aparecen si la carga pasa de 300 ms; con la forma del contenido, no un giro a pantalla completa |
-| Vacío | `EstadoVacio` | Ícono, explicación y la acción que lo resuelve: «Registrar la primera» |
-| Error | `EstadoError` | Causa en lenguaje claro y `alReintentar`; nunca bloquea la captura |
-| Sin conexión | El marco, automático | Franja «Sin conexión · los datos se guardan en el dispositivo» |
-| Pendiente | `EstadoEnvio` (franja superior) e `IndicadorEstado` | «3 pendientes» tocable, con «Enviar ahora» |
-| Conflicto | Envíos › «Requieren revisión» | El servidor rechazó un registro: causa, dato local y decisión del usuario. Nada se descarta solo |
-| Éxito | `Confirmacion` | «Guardado en el dispositivo», vibración y luego «Sincronizado» |
+| Estado       | Componente                                                                       | Regla                                                                                                |
+| ------------ | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Carga        | `Esqueleto` (`lista`, `rejilla`, `linea-tiempo`, `formulario`) o `PantallaCarga` | Solo aparecen si la carga pasa de 300 ms; con la forma del contenido, no un giro a pantalla completa |
+| Vacío        | `EstadoVacio`                                                                    | Ícono, explicación y la acción que lo resuelve: «Registrar la primera»                               |
+| Error        | `EstadoError`                                                                    | Causa en lenguaje claro y `alReintentar`; nunca bloquea la captura                                   |
+| Sin conexión | El marco, automático                                                             | Franja «Sin conexión · los datos se guardan en el dispositivo»                                       |
+| Pendiente    | `EstadoEnvio` (franja superior) e `IndicadorEstado`                              | «3 pendientes» tocable, con «Enviar ahora»                                                           |
+| Conflicto    | Envíos › «Requieren revisión»                                                    | El servidor rechazó un registro: causa, dato local y decisión del usuario. Nada se descarta solo     |
+| Éxito        | `Confirmacion`                                                                   | «Guardado en el dispositivo», vibración y luego «Sincronizado»                                       |
 
 ## 11. Tokens de diseño
 
 Todos viven en `apps/pwa/src/app/globals.css`: la sección 1 tiene los tokens y la sección 2 los temas.
 
-| Prefijo | Qué |
-| --- | --- |
-| `--color-*` | Colores semánticos: `texto`, `fondo`, `superficie`, `primario`, `exito`, `error`… Nunca de marca directamente |
-| `--texto-*`, `--peso-*`, `--interlineado*` | Escala tipográfica en `rem` (cuerpo de campo 18 px, mínimo 17 px) |
-| `--esp-1` a `--esp-9` | Espaciado de 4 en 4 px (en `rem`) |
-| `--toque-min`, `--toque-primario` | 56 y 64 px, que crecen con el texto |
-| `--separacion-opcion`, `--separacion-primario` | 12 y 16 px entre objetivos |
-| `--radio-*`, `--elevacion-*`, `--icono-*` | Radios, sombras y tamaños de ícono (16, 20, 24, 32 y 56 px; `TAMANO_ICONO` en código) |
-| `--dur-*`, `--curva-*`, `--escala-presion`, `--desplazamiento-transicion` | Movimiento |
+| Prefijo                                                                   | Qué                                                                                                           |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `--color-*`                                                               | Colores semánticos: `texto`, `fondo`, `superficie`, `primario`, `exito`, `error`… Nunca de marca directamente |
+| `--texto-*`, `--peso-*`, `--interlineado*`                                | Escala tipográfica en `rem` (cuerpo de campo 18 px, mínimo 17 px)                                             |
+| `--esp-1` a `--esp-9`                                                     | Espaciado de 4 en 4 px (en `rem`)                                                                             |
+| `--toque-min`, `--toque-primario`                                         | 56 y 64 px, que crecen con el texto                                                                           |
+| `--separacion-opcion`, `--separacion-primario`                            | 12 y 16 px entre objetivos                                                                                    |
+| `--radio-*`, `--elevacion-*`, `--icono-*`                                 | Radios, sombras y tamaños de ícono (16, 20, 24, 32 y 56 px; `TAMANO_ICONO` en código)                         |
+| `--dur-*`, `--curva-*`, `--escala-presion`, `--desplazamiento-transicion` | Movimiento                                                                                                    |
 
 - Un color nuevo se define en los **tres temas** (claro de campo, alto contraste y oscuro). La prueba exige texto ≥ 7:1 y bordes ≥ 3:1 en cada uno.
 - Las únicas excepciones en línea son valores que vienen de los datos: `--progreso` (barra de pasos) y `--proporcion` (barras del panel).
@@ -172,13 +180,13 @@ Todos viven en `apps/pwa/src/app/globals.css`: la sección 1 tiene los tokens y 
 
 ## 12. Captura sin teclado
 
-| Necesidad | Componente | Nota |
-| --- | --- | --- |
-| Elegir entre 3 y 5 opciones | `GrupoOpciones` | Texto e ícono (`iconos`); las escalas ordinales llevan un ícono de nivel; se recorren con flechas |
-| Contar | `Pulsador` | Botones de 64 px; mantener presionado repite; `pasoFino` para decimales |
-| Elegir varias | `SeleccionMultiple` | Opciones de 56 px como mínimo que se marcan y desmarcan |
-| Nota libre | `DictadoNotas` | Dictado primero; el teclado queda como alternativa |
-| Ir a una colmena | `BuscarColmena` | Teclado numérico grande en una hoja; sin teclado del sistema |
+| Necesidad                   | Componente          | Nota                                                                                              |
+| --------------------------- | ------------------- | ------------------------------------------------------------------------------------------------- |
+| Elegir entre 3 y 5 opciones | `GrupoOpciones`     | Texto e ícono (`iconos`); las escalas ordinales llevan un ícono de nivel; se recorren con flechas |
+| Contar                      | `Pulsador`          | Botones de 64 px; mantener presionado repite; `pasoFino` para decimales                           |
+| Elegir varias               | `SeleccionMultiple` | Opciones de 56 px como mínimo que se marcan y desmarcan                                           |
+| Nota libre                  | `DictadoNotas`      | Dictado primero; el teclado queda como alternativa                                                |
+| Ir a una colmena            | `BuscarColmena`     | Teclado numérico grande en una hoja; sin teclado del sistema                                      |
 
 En una escala, elegir avanza solo al siguiente paso tras 250 ms, y el paso se guarda en el teléfono en ese momento.
 
@@ -200,14 +208,14 @@ En una escala, elegir avanza solo al siguiente paso tras 250 ms, y el paso se gu
 
 ## 15. Pruebas
 
-| Qué | Dónde |
-| --- | --- |
-| Tokens, contraste de los tres temas, literales prohibidos, propiedades animadas | `src/app/__pruebas__/tokens.prueba.ts` |
-| Migas, indicador de pasos, sello de guardado, hoja inferior, aviso con Deshacer, opciones con ícono | `src/componentes/__pruebas__/componentes.prueba.tsx` |
-| Nombre accesible del indicador de envío | `src/componentes/__pruebas__/estado-envio.prueba.tsx` |
-| Borrador: guardado diferido, completar, descartar, falla al guardar | `src/lib/__pruebas__/borradores.prueba.ts` |
-| Refresco de sesión: `keepalive`, reintento, sin red | `src/lib/__pruebas__/api.prueba.ts` |
-| Pasos de la inspección, navegación, preferencias | `src/lib/__pruebas__/` |
-| El flujo completo en un teléfono emulado, en modo avión | `pruebas-e2e/campo.e2e.ts` |
+| Qué                                                                                                 | Dónde                                                 |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Tokens, contraste de los tres temas, literales prohibidos, propiedades animadas                     | `src/app/__pruebas__/tokens.prueba.ts`                |
+| Migas, indicador de pasos, sello de guardado, hoja inferior, aviso con Deshacer, opciones con ícono | `src/componentes/__pruebas__/componentes.prueba.tsx`  |
+| Nombre accesible del indicador de envío                                                             | `src/componentes/__pruebas__/estado-envio.prueba.tsx` |
+| Borrador: guardado diferido, completar, descartar, falla al guardar                                 | `src/lib/__pruebas__/borradores.prueba.ts`            |
+| Refresco de sesión: `keepalive`, reintento, sin red                                                 | `src/lib/__pruebas__/api.prueba.ts`                   |
+| Pasos de la inspección, navegación, preferencias                                                    | `src/lib/__pruebas__/`                                |
+| El flujo completo en un teléfono emulado, en modo avión                                             | `pruebas-e2e/campo.e2e.ts`                            |
 
 La prueba de punta a punta corre contra la compilación de producción, que es la que tiene service worker. Cómo correrla está en [`14-verificacion-ux.md`](14-verificacion-ux.md), sección 11.

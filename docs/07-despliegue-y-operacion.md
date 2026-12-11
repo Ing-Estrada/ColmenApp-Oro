@@ -4,14 +4,14 @@ Documento dirigido a quien administre el sistema. El cliente indicó que el Apic
 
 ## 1. Entorno requerido
 
-| Recurso | Mínimo | Recomendado |
-|---|---|---|
-| CPU | 1 núcleo | 2 núcleos |
-| Memoria | 2 GB | 4 GB |
-| Disco | 20 GB | 40 GB |
-| Sistema | Linux con Docker | Ubuntu LTS con Docker |
-| Dominio | Subdominio del dominio existente de la asociación | |
-| Certificado TLS | Let's Encrypt | |
+| Recurso         | Mínimo                                            | Recomendado           |
+| --------------- | ------------------------------------------------- | --------------------- |
+| CPU             | 1 núcleo                                          | 2 núcleos             |
+| Memoria         | 2 GB                                              | 4 GB                  |
+| Disco           | 20 GB                                             | 40 GB                 |
+| Sistema         | Linux con Docker                                  | Ubuntu LTS con Docker |
+| Dominio         | Subdominio del dominio existente de la asociación |                       |
+| Certificado TLS | Let's Encrypt                                     |                       |
 
 El dimensionamiento es holgado para 7 usuarios y 200 colmenas. No se requiere alta disponibilidad: el cliente declaró una tolerancia a indisponibilidad de una semana.
 
@@ -122,46 +122,46 @@ Dependabot abre solicitudes semanales de actualización de dependencias. Dado qu
 
 ## 7. Monitoreo
 
-| Qué observar | Cómo | Umbral de atención |
-|---|---|---|
-| Disponibilidad de la API | `GET /health` | Dos fallos consecutivos |
-| Espacio en disco | `df -h` | Menos del 20 % libre |
-| Edad del último respaldo | Fecha del archivo más reciente | Más de 8 días |
+| Qué observar             | Cómo                                          | Umbral de atención      |
+| ------------------------ | --------------------------------------------- | ----------------------- |
+| Disponibilidad de la API | `GET /health`                                 | Dos fallos consecutivos |
+| Espacio en disco         | `df -h`                                       | Menos del 20 % libre    |
+| Edad del último respaldo | Fecha del archivo más reciente                | Más de 8 días           |
 | Rezago de sincronización | Diferencia entre `capturado_en` y `creado_en` | Mediana superior a 48 h |
-| Autenticaciones fallidas | Bitácora de auditoría | Más de 20 en una hora |
+| Autenticaciones fallidas | Bitácora de auditoría                         | Más de 20 en una hora   |
 
 El rezago de sincronización merece atención particular: un aumento sostenido indica un problema de conectividad en un apiario concreto o un dispositivo que dejó de sincronizar, y ambos se traducen en registros en riesgo.
 
 ## 8. Diagnóstico de problemas frecuentes
 
-| Síntoma | Causa probable | Acción |
-|---|---|---|
-| «Error de inmutabilidad» al guardar | Código intentando un `UPDATE` sobre un registro | Es el comportamiento correcto; revise el código que lo intentó |
-| Registros que no se sincronizan | Token de refresco vencido tras más de 7 días sin red | El usuario vuelve a iniciar sesión; la cola se conserva y se envía |
-| PWA no se instala | Falta HTTPS o el manifiesto no se sirve | Verifique el certificado y la ruta del manifiesto |
-| La exportación tarda demasiado | Rango de fechas muy amplio | Acote el rango; revise el plan de la consulta |
-| GPS no captura la ubicación | Permiso denegado o sin señal bajo dosel arbóreo | El registro continúa sin coordenadas; es el comportamiento previsto |
-| En el celular no hay GPS ni modo sin conexión | La PWA se abrió por `http://` con una IP de la red local | Use HTTPS (sección 10). Fuera de `localhost`, el navegador solo concede GPS y *service worker* con HTTPS |
-| La PWA responde 404 en `/api/v1/…` | Se compiló con `NEXT_PUBLIC_API_URL` convertida por Git Bash en una ruta de Windows | Deje la variable sin definir (por omisión `/api/v1`); la compilación ahora se detiene con este mensaje |
-| Un teléfono se perdió con la sesión abierta | — | Panel → Usuarios → «Cerrar sesiones» de esa persona; sus registros ya enviados no se pierden |
+| Síntoma                                       | Causa probable                                                                      | Acción                                                                                                   |
+| --------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| «Error de inmutabilidad» al guardar           | Código intentando un `UPDATE` sobre un registro                                     | Es el comportamiento correcto; revise el código que lo intentó                                           |
+| Registros que no se sincronizan               | Token de refresco vencido tras más de 7 días sin red                                | El usuario vuelve a iniciar sesión; la cola se conserva y se envía                                       |
+| PWA no se instala                             | Falta HTTPS o el manifiesto no se sirve                                             | Verifique el certificado y la ruta del manifiesto                                                        |
+| La exportación tarda demasiado                | Rango de fechas muy amplio                                                          | Acote el rango; revise el plan de la consulta                                                            |
+| GPS no captura la ubicación                   | Permiso denegado o sin señal bajo dosel arbóreo                                     | El registro continúa sin coordenadas; es el comportamiento previsto                                      |
+| En el celular no hay GPS ni modo sin conexión | La PWA se abrió por `http://` con una IP de la red local                            | Use HTTPS (sección 10). Fuera de `localhost`, el navegador solo concede GPS y _service worker_ con HTTPS |
+| La PWA responde 404 en `/api/v1/…`            | Se compiló con `NEXT_PUBLIC_API_URL` convertida por Git Bash en una ruta de Windows | Deje la variable sin definir (por omisión `/api/v1`); la compilación ahora se detiene con este mensaje   |
+| Un teléfono se perdió con la sesión abierta   | —                                                                                   | Panel → Usuarios → «Cerrar sesiones» de esa persona; sus registros ya enviados no se pierden             |
 
 ## 9. Capacitación
 
 El cliente solicitó capacitación para 3 personas. Contenido mínimo:
 
-| Tema | Público | Duración |
-|---|---|---|
-| Registro en campo con guantes | Registradores | 1 h práctica en apiario |
-| Por qué no se puede editar y cómo enmendar | Ambos roles | 30 min |
-| Informes y exportación a Excel | Administrador | 1 h |
-| Programación de actividades | Administrador | 30 min |
-| Respaldo, restauración y actualizaciones | Administrador | 1 h |
+| Tema                                       | Público       | Duración                |
+| ------------------------------------------ | ------------- | ----------------------- |
+| Registro en campo con guantes              | Registradores | 1 h práctica en apiario |
+| Por qué no se puede editar y cómo enmendar | Ambos roles   | 30 min                  |
+| Informes y exportación a Excel             | Administrador | 1 h                     |
+| Programación de actividades                | Administrador | 30 min                  |
+| Respaldo, restauración y actualizaciones   | Administrador | 1 h                     |
 
 El segundo tema es el que más atención requiere. La inmutabilidad es correcta pero contraintuitiva: un usuario que no entienda la enmienda interpretará el sistema como defectuoso la primera vez que se equivoque al digitar.
 
 ## 10. Probar en un celular de la red local (HTTPS)
 
-Fuera de `localhost`, el navegador del celular solo concede el GPS y el *service worker* (abrir sin señal) a páginas servidas por HTTPS con un certificado de confianza. Abrir `http://192.168.x.x:3000` muestra la aplicación, pero sin ubicación y sin modo sin conexión.
+Fuera de `localhost`, el navegador del celular solo concede el GPS y el _service worker_ (abrir sin señal) a páginas servidas por HTTPS con un certificado de confianza. Abrir `http://192.168.x.x:3000` muestra la aplicación, pero sin ubicación y sin modo sin conexión.
 
 La PWA reenvía `/api/v1` a la API (`NEXT_PUBLIC_API_URL` relativa, el valor por omisión), así que el navegador habla con un solo origen y basta un certificado. Para pruebas en la red local, `ops/https-local/servidor-https.mjs` crea una autoridad certificadora (CA) de desarrollo, emite el certificado para la IP del equipo y atiende HTTPS en el puerto 3443:
 
@@ -176,7 +176,7 @@ pnpm https:local                    # consola 3: HTTPS en la red local
 2. En el celular, conectado al mismo Wi-Fi, abra `http://192.168.0.102:3080` y siga las instrucciones para instalar el certificado de la CA (en Android: Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado → **Certificado de CA**).
 3. Abra `https://192.168.0.102:3443` en Chrome.
 
-La CA se crea una sola vez, en `ops/https-local/certificados/` (excluida del control de versiones). Está restringida con *name constraints* a direcciones privadas y a `localhost`: aunque su llave se filtrara, no serviría para suplantar ningún sitio de internet. Al terminar las pruebas, quite el certificado del celular desde el mismo menú.
+La CA se crea una sola vez, en `ops/https-local/certificados/` (excluida del control de versiones). Está restringida con _name constraints_ a direcciones privadas y a `localhost`: aunque su llave se filtrara, no serviría para suplantar ningún sitio de internet. Al terminar las pruebas, quite el certificado del celular desde el mismo menú.
 
 Notas:
 
@@ -186,12 +186,12 @@ Notas:
 
 ## 11. Tareas frecuentes del administrador
 
-| Tarea | Dónde | Observación |
-|---|---|---|
-| Carga inicial de colmenas desde Excel (RF-14) | Panel → Apiarios y colmenas → «Carga inicial desde Excel» | Descargue la plantilla o use su propio archivo con columnas «Apiario» y «Código». Primero se muestra la revisión fila por fila; si alguna tiene un error no se importa ninguna. La bitácora guarda el archivo, la hoja y la fila de cada colmena creada |
-| Dar de baja una colmena | Panel → Apiarios y colmenas → Estado «Perdida» o «Trasladada» | No se borra: su historial sigue consultable y sale del catálogo de campo en la siguiente actualización |
-| Trasladar una colmena a otro apiario | Panel → Apiarios y colmenas → Editar → Apiario | Los registros anteriores la siguen identificando por su código |
-| Crear un usuario (RF-15) | Panel → Usuarios → «Nuevo usuario» | La contraseña inicial se muestra una sola vez; pídale a la persona que la cambie en «Mi cuenta» |
-| Restablecer una contraseña olvidada | Panel → Usuarios → «Restablecer contraseña» | Genera una temporal de 16 caracteres fácil de dictar y cierra todas las sesiones de esa persona |
-| Retirar el acceso a alguien | Panel → Usuarios → «Desactivar» | Sus registros se conservan. El sistema impide desactivar al último administrador activo |
-| Corregir un dato mal registrado (RF-07) | Lo hace quien registró: en la colmena, «Corregir este registro» | El original no se modifica; la corrección queda con su motivo y se ve en el panel, en el Excel y en la bitácora |
+| Tarea                                         | Dónde                                                           | Observación                                                                                                                                                                                                                                             |
+| --------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Carga inicial de colmenas desde Excel (RF-14) | Panel → Apiarios y colmenas → «Carga inicial desde Excel»       | Descargue la plantilla o use su propio archivo con columnas «Apiario» y «Código». Primero se muestra la revisión fila por fila; si alguna tiene un error no se importa ninguna. La bitácora guarda el archivo, la hoja y la fila de cada colmena creada |
+| Dar de baja una colmena                       | Panel → Apiarios y colmenas → Estado «Perdida» o «Trasladada»   | No se borra: su historial sigue consultable y sale del catálogo de campo en la siguiente actualización                                                                                                                                                  |
+| Trasladar una colmena a otro apiario          | Panel → Apiarios y colmenas → Editar → Apiario                  | Los registros anteriores la siguen identificando por su código                                                                                                                                                                                          |
+| Crear un usuario (RF-15)                      | Panel → Usuarios → «Nuevo usuario»                              | La contraseña inicial se muestra una sola vez; pídale a la persona que la cambie en «Mi cuenta»                                                                                                                                                         |
+| Restablecer una contraseña olvidada           | Panel → Usuarios → «Restablecer contraseña»                     | Genera una temporal de 16 caracteres fácil de dictar y cierra todas las sesiones de esa persona                                                                                                                                                         |
+| Retirar el acceso a alguien                   | Panel → Usuarios → «Desactivar»                                 | Sus registros se conservan. El sistema impide desactivar al último administrador activo                                                                                                                                                                 |
+| Corregir un dato mal registrado (RF-07)       | Lo hace quien registró: en la colmena, «Corregir este registro» | El original no se modifica; la corrección queda con su motivo y se ve en el panel, en el Excel y en la bitácora                                                                                                                                         |

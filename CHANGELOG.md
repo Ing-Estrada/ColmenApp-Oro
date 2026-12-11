@@ -6,6 +6,7 @@ versionamiento conforme a [SemVer](https://semver.org/lang/es/).
 ## [No publicado]
 
 ### Agregado
+
 - Estructura inicial del monorepo (API, PWA y paquete de contratos compartidos).
 - Especificación de requisitos de software (SRS) derivada del formulario de
   levantamiento del 2026-12-01.
@@ -90,6 +91,7 @@ versionamiento conforme a [SemVer](https://semver.org/lang/es/).
   plan de pruebas y las referencias.
 
 ### Cambiado
+
 - El tema se elige en Cuenta › Ajustes. Antes había un conmutador de alto
   contraste en el encabezado.
 - Se retiran de la PWA dependencias que nada usaba: `@tanstack/react-query`,
@@ -98,6 +100,7 @@ versionamiento conforme a [SemVer](https://semver.org/lang/es/).
   `@testing-library/dom`.
 
 ### Corregido
+
 - Sin red, cada cambio de pantalla recargaba la página entera: el service
   worker no tenía el contenido de navegación que pide Next.js. Ahora lo
   precarga para cada pantalla de campo (UX-22).
@@ -149,4 +152,3 @@ versionamiento conforme a [SemVer](https://semver.org/lang/es/).
   la API está detrás de un proxy de confianza (`API_TRUST_PROXY`).
 - `integridad.sql` creaba «Apiario El Jardín» como dato de prueba y fallaba
   por unicidad sobre una base con la carga inicial; ahora usa nombres propios.
-

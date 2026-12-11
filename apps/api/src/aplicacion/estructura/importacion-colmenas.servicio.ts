@@ -35,7 +35,8 @@ const MESES_TEXTO = 'Use el formato dd/mm/aaaa.';
 /** Fecha de una celda: fecha de Excel, «dd/mm/aaaa» o «aaaa-mm-dd». */
 function leerFecha(valor: string | Date): { dia: string } | { error: string } {
   if (valor instanceof Date) {
-    if (Number.isNaN(valor.getTime())) return { error: `Fecha de instalación no válida. ${MESES_TEXTO}` };
+    if (Number.isNaN(valor.getTime()))
+      return { error: `Fecha de instalación no válida. ${MESES_TEXTO}` };
     // Excel guarda el día a medianoche UTC: la parte de fecha en UTC es el día escrito.
     return { dia: valor.toISOString().slice(0, 10) };
   }
@@ -141,35 +142,41 @@ export class ImportacionColmenasServicio {
       );
     }
 
-    const creadas = await this.prisma.$transaction(async (tx) => {
-      const idPorNombre = new Map(apiarios.map((a) => [normalizar(a.nombre), a.id]));
-      const apiariosCreados: { id: string; nombre: string }[] = [];
-      for (const nombre of apiariosNuevos) {
-        const apiario = await tx.apiario.create({ data: { nombre }, select: { id: true, nombre: true } });
-        idPorNombre.set(normalizar(nombre), apiario.id);
-        apiariosCreados.push(apiario);
-      }
+    const creadas = await this.prisma.$transaction(
+      async (tx) => {
+        const idPorNombre = new Map(apiarios.map((a) => [normalizar(a.nombre), a.id]));
+        const apiariosCreados: { id: string; nombre: string }[] = [];
+        for (const nombre of apiariosNuevos) {
+          const apiario = await tx.apiario.create({
+            data: { nombre },
+            select: { id: true, nombre: true },
+          });
+          idPorNombre.set(normalizar(nombre), apiario.id);
+          apiariosCreados.push(apiario);
+        }
 
-      const colmenasCreadas: { id: string; codigo: string; fila: number }[] = [];
-      for (const f of filas) {
-        const apiarioId = idPorNombre.get(normalizar(f.apiario));
-        if (!apiarioId) throw new Error(`Apiario sin resolver: ${f.apiario}`);
-        const colmena = await tx.colmena.create({
-          data: {
-            codigo: f.codigo,
-            apiarioId,
-            estado: f.estado ?? 'ACTIVA',
-            instaladaEn: f.instaladaEn ? aFechaCalendario(f.instaladaEn) : null,
-            origen: f.origen,
-            notas: f.notas,
-          },
-          select: { id: true, codigo: true },
-        });
-        colmenasCreadas.push({ ...colmena, fila: f.fila });
-      }
-      return { apiarios: apiariosCreados, colmenas: colmenasCreadas };
-      // Holgura para unos cientos de filas en un servidor modesto.
-    }, { timeout: 60_000 });
+        const colmenasCreadas: { id: string; codigo: string; fila: number }[] = [];
+        for (const f of filas) {
+          const apiarioId = idPorNombre.get(normalizar(f.apiario));
+          if (!apiarioId) throw new Error(`Apiario sin resolver: ${f.apiario}`);
+          const colmena = await tx.colmena.create({
+            data: {
+              codigo: f.codigo,
+              apiarioId,
+              estado: f.estado ?? 'ACTIVA',
+              instaladaEn: f.instaladaEn ? aFechaCalendario(f.instaladaEn) : null,
+              origen: f.origen,
+              notas: f.notas,
+            },
+            select: { id: true, codigo: true },
+          });
+          colmenasCreadas.push({ ...colmena, fila: f.fila });
+        }
+        return { apiarios: apiariosCreados, colmenas: colmenasCreadas };
+        // Holgura para unos cientos de filas en un servidor modesto.
+      },
+      { timeout: 60_000 },
+    );
 
     const origen = { archivo: datos.nombreArchivo, hoja: hoja.hoja };
     for (const a of creadas.apiarios) {

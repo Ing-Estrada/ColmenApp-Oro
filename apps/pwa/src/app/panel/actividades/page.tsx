@@ -143,7 +143,11 @@ export default function PaginaActividades() {
           <div className="etiqueta">
             <label htmlFor="tarea-colmena">Colmena (opcional)</label>
             <select
-              id="tarea-colmena" className="entrada" value={colmenaId} onChange={(e) => setColmenaId(e.target.value)}>
+              id="tarea-colmena"
+              className="entrada"
+              value={colmenaId}
+              onChange={(e) => setColmenaId(e.target.value)}
+            >
               <option value="">Todo el apiario</option>
               {colmenas.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -245,9 +249,7 @@ export default function PaginaActividades() {
                   <tr key={t.id}>
                     <td className="sin-salto">
                       {formatearDia(t.fechaObjetivo)}
-                      {vencida ? (
-                        <div className="estado estado--revision">Vencida</div>
-                      ) : null}
+                      {vencida ? <div className="estado estado--revision">Vencida</div> : null}
                     </td>
                     <td>
                       {t.apiarioNombre}

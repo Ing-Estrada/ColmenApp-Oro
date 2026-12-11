@@ -79,9 +79,10 @@ function ElementoCorreccion({ enmienda, accion }: { enmienda: EnmiendaLocal; acc
  */
 function Sincronizacion() {
   const enLinea = useEnLinea();
-  const [mensaje, setMensaje] = useState<{ tipo: 'exito' | 'error' | 'info'; texto: string } | null>(
-    null,
-  );
+  const [mensaje, setMensaje] = useState<{
+    tipo: 'exito' | 'error' | 'info';
+    texto: string;
+  } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [persistente, setPersistente] = useState<boolean | null>(null);
 
@@ -131,7 +132,10 @@ function Sincronizacion() {
     setMensaje(null);
     try {
       await descargarCatalogo();
-      setMensaje({ tipo: 'exito', texto: 'Catálogo de apiarios, colmenas y actividades actualizado.' });
+      setMensaje({
+        tipo: 'exito',
+        texto: 'Catálogo de apiarios, colmenas y actividades actualizado.',
+      });
     } catch {
       setMensaje({ tipo: 'error', texto: 'No se pudo descargar el catálogo. Revise la conexión.' });
     } finally {
@@ -140,17 +144,27 @@ function Sincronizacion() {
   };
 
   const reintentar = (idCliente: string) =>
-    bdLocal.registros.update(idCliente, { estado: 'PENDIENTE', intentos: 0, reintentarEn: Date.now() });
+    bdLocal.registros.update(idCliente, {
+      estado: 'PENDIENTE',
+      intentos: 0,
+      reintentarEn: Date.now(),
+    });
 
   const reintentarCorreccion = (idCliente: string) =>
-    bdLocal.enmiendas.update(idCliente, { estado: 'PENDIENTE', intentos: 0, reintentarEn: Date.now() });
+    bdLocal.enmiendas.update(idCliente, {
+      estado: 'PENDIENTE',
+      intentos: 0,
+      reintentarEn: Date.now(),
+    });
 
-  const porEnviar = datos?.registros.filter((r) => r.estado === 'PENDIENTE' || r.estado === 'ENVIANDO') ?? [];
+  const porEnviar =
+    datos?.registros.filter((r) => r.estado === 'PENDIENTE' || r.estado === 'ENVIANDO') ?? [];
   const revision = datos?.registros.filter((r) => r.estado === 'REQUIERE_REVISION') ?? [];
   const sincronizados = datos?.registros.filter((r) => r.estado === 'SINCRONIZADO') ?? [];
   const correccionesPorEnviar =
     datos?.enmiendas.filter((e) => e.estado === 'PENDIENTE' || e.estado === 'ENVIANDO') ?? [];
-  const correccionesRevision = datos?.enmiendas.filter((e) => e.estado === 'REQUIERE_REVISION') ?? [];
+  const correccionesRevision =
+    datos?.enmiendas.filter((e) => e.estado === 'REQUIERE_REVISION') ?? [];
   const totalPendientes = porEnviar.length + correccionesPorEnviar.length;
   const totalRevision = revision.length + correccionesRevision.length;
 
@@ -204,8 +218,8 @@ function Sincronizacion() {
           {persistente === false ? (
             <Aviso tipo="advertencia" titulo="Almacenamiento no protegido">
               <p>
-                El navegador podría borrar datos si se queda sin espacio. Instale la aplicación en la
-                pantalla de inicio para protegerlos, y envíe a diario.
+                El navegador podría borrar datos si se queda sin espacio. Instale la aplicación en
+                la pantalla de inicio para protegerlos, y envíe a diario.
               </p>
             </Aviso>
           ) : null}
@@ -232,7 +246,11 @@ function Sincronizacion() {
                     registro={r}
                     codigo={datos.codigos.get(r.datos.colmenaId)}
                     accion={
-                      <button type="button" className="boton" onClick={() => void reintentar(r.idCliente)}>
+                      <button
+                        type="button"
+                        className="boton"
+                        onClick={() => void reintentar(r.idCliente)}
+                      >
                         Reintentar el envío
                       </button>
                     }
@@ -260,13 +278,20 @@ function Sincronizacion() {
           <section className="pila" aria-labelledby="titulo-pendientes">
             <h2 id="titulo-pendientes">Por enviar</h2>
             {totalPendientes === 0 ? (
-              <EstadoVacio icono={<IconoCheck tamano={TAMANO_ICONO.xl} />} titulo="No hay registros pendientes">
+              <EstadoVacio
+                icono={<IconoCheck tamano={TAMANO_ICONO.xl} />}
+                titulo="No hay registros pendientes"
+              >
                 <p>Todo lo guardado en este teléfono ya llegó al servidor.</p>
               </EstadoVacio>
             ) : (
               <ul className="lista-sin-estilo">
                 {porEnviar.map((r) => (
-                  <ElementoRegistro key={r.idCliente} registro={r} codigo={datos.codigos.get(r.datos.colmenaId)} />
+                  <ElementoRegistro
+                    key={r.idCliente}
+                    registro={r}
+                    codigo={datos.codigos.get(r.datos.colmenaId)}
+                  />
                 ))}
                 {correccionesPorEnviar.map((e) => (
                   <ElementoCorreccion key={e.idCliente} enmienda={e} />

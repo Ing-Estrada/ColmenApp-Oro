@@ -5,12 +5,7 @@ import {
   calcularEsperaMs,
   esquemaRespuestaSincronizacion,
 } from '@colmenapp/shared';
-import {
-  bdLocal,
-  obtenerDispositivoId,
-  type EnmiendaLocal,
-  type RegistroLocal,
-} from './bd-local';
+import { bdLocal, obtenerDispositivoId, type EnmiendaLocal, type RegistroLocal } from './bd-local';
 import { URL_API } from './entorno';
 
 /**
@@ -66,12 +61,14 @@ export async function sincronizar(
     if (pendientes.registros.length === 0 && pendientes.enmiendas.length === 0) return vacio;
 
     const elementos: ElementoLote[] = [
-      ...pendientes.registros.map(
-        (r): ElementoLote => ({ operacion: 'CREAR_REGISTRO', datos: r.datos }),
-      ),
-      ...pendientes.enmiendas.map(
-        (e): ElementoLote => ({ operacion: 'ENMENDAR_REGISTRO', datos: e.datos }),
-      ),
+      ...pendientes.registros.map((r): ElementoLote => ({
+        operacion: 'CREAR_REGISTRO',
+        datos: r.datos,
+      })),
+      ...pendientes.enmiendas.map((e): ElementoLote => ({
+        operacion: 'ENMENDAR_REGISTRO',
+        datos: e.datos,
+      })),
     ];
 
     const idsEnEnvio = [
@@ -102,9 +99,7 @@ async function obtenerPendientes(): Promise<{
 }> {
   const ahora = Date.now();
 
-  const registros = (
-    await bdLocal.registros.where('estado').equals('PENDIENTE').sortBy('creadoEn')
-  )
+  const registros = (await bdLocal.registros.where('estado').equals('PENDIENTE').sortBy('creadoEn'))
     .filter((r) => r.reintentarEn === null || r.reintentarEn <= ahora)
     .slice(0, TAMANO_LOTE);
 
@@ -217,8 +212,7 @@ async function aplicarRespuesta(
 }
 
 async function devolverAPendiente(ids: string[], error: unknown): Promise<void> {
-  const mensaje =
-    error instanceof Error ? error.message : 'No se pudo conectar con el servidor';
+  const mensaje = error instanceof Error ? error.message : 'No se pudo conectar con el servidor';
 
   await bdLocal.transaction('rw', [bdLocal.registros, bdLocal.enmiendas], async () => {
     const reprogramar = (elemento: { intentos: number }) => {
@@ -348,7 +342,6 @@ export async function resumenCola(): Promise<ResumenCola> {
     sanidad: pendientes.filter((r) => r.datos.tipo === 'SANIDAD').length,
     correcciones: correcciones.length,
     porEnviar: pendientes.length + correcciones.length,
-    revision:
-      registros.length - pendientes.length + (enmiendas.length - correcciones.length),
+    revision: registros.length - pendientes.length + (enmiendas.length - correcciones.length),
   };
 }

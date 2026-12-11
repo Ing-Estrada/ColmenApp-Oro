@@ -18,7 +18,9 @@ function aCoordenadas(posicion: GeolocationPosition): Coordenadas {
   return {
     latitud: latitude,
     longitud: longitude,
-    ...(accuracy > 0 && accuracy <= 10_000 ? { precisionMetros: Math.round(accuracy * 10) / 10 } : {}),
+    ...(accuracy > 0 && accuracy <= 10_000
+      ? { precisionMetros: Math.round(accuracy * 10) / 10 }
+      : {}),
     ...(altitude !== null && altitude >= -500 && altitude <= 6_000
       ? { altitudMetros: Math.round(altitude) }
       : {}),

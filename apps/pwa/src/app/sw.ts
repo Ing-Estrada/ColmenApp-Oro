@@ -32,8 +32,10 @@ const manifiesto = self.__SW_MANIFEST ?? [];
  * compilación, que versiona también su contenido de navegación.
  */
 const pantallas = manifiesto.flatMap((entrada) => {
-  const { url, revision } = typeof entrada === 'string' ? { url: entrada, revision: null } : entrada;
-  const esPantalla = url.startsWith('/') && !url.startsWith('/_next/') && !/\.[a-z0-9]+$/i.test(url);
+  const { url, revision } =
+    typeof entrada === 'string' ? { url: entrada, revision: null } : entrada;
+  const esPantalla =
+    url.startsWith('/') && !url.startsWith('/_next/') && !/\.[a-z0-9]+$/i.test(url);
   return esPantalla ? [{ url, revision: revision ?? null }] : [];
 });
 const RUTAS_DE_PANTALLA = new Set(pantallas.map((p) => p.url));
@@ -74,7 +76,10 @@ async function precargarNavegacion(): Promise<void> {
   // No se detiene la instalación: sin esto, cambiar de pantalla sin red
   // recarga la página, pero la aplicación sigue funcionando.
   if (fallidas.length > 0) {
-    console.warn(`Contenido de navegación sin precargar en ${String(fallidas.length)} pantallas`, fallidas);
+    console.warn(
+      `Contenido de navegación sin precargar en ${String(fallidas.length)} pantallas`,
+      fallidas,
+    );
   }
 }
 
@@ -84,7 +89,9 @@ const navegacionPrecargada: SerwistPlugin = {
     const { pathname } = new URL(request.url);
     if (!RUTAS_DE_PANTALLA.has(pathname)) return cachedResponse;
     const cache = await caches.open(CACHE_RSC);
-    return (await cache.match(pathname, { ignoreSearch: true, ignoreVary: true })) ?? cachedResponse;
+    return (
+      (await cache.match(pathname, { ignoreSearch: true, ignoreVary: true })) ?? cachedResponse
+    );
   },
 };
 
@@ -98,7 +105,9 @@ self.addEventListener('activate', (evento) => {
       .keys()
       .then((nombres) =>
         Promise.all(
-          nombres.filter((n) => n.startsWith(PREFIJO_RSC) && n !== CACHE_RSC).map((n) => caches.delete(n)),
+          nombres
+            .filter((n) => n.startsWith(PREFIJO_RSC) && n !== CACHE_RSC)
+            .map((n) => caches.delete(n)),
         ),
       ),
   );

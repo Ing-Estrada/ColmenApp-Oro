@@ -12,12 +12,31 @@ import { ProductividadConsulta } from './productividad.consulta';
 const kg = (n: number) => new Prisma.Decimal(n);
 
 const vacios = {
-  estadoCamaraCria: null, numeroCuadros: null, postura: null, reservasMiel: null, temperamento: null,
-  faltantes: [], producto: null, cantidadKg: null, tipoMiel: null, productoAplicado: null,
-  motivo: null, dosis: null, unidadDosis: null, diasRetiro: null, notas: null,
+  estadoCamaraCria: null,
+  numeroCuadros: null,
+  postura: null,
+  reservasMiel: null,
+  temperamento: null,
+  faltantes: [],
+  producto: null,
+  cantidadKg: null,
+  tipoMiel: null,
+  productoAplicado: null,
+  motivo: null,
+  dosis: null,
+  unidadDosis: null,
+  diasRetiro: null,
+  notas: null,
 };
 
-function cosecha(colmenaId: string, codigo: string, fecha: string, producto: string, cantidad: number, enmiendas: object[] = []) {
+function cosecha(
+  colmenaId: string,
+  codigo: string,
+  fecha: string,
+  producto: string,
+  cantidad: number,
+  enmiendas: object[] = [],
+) {
   return {
     ...vacios,
     tipo: 'COSECHA',

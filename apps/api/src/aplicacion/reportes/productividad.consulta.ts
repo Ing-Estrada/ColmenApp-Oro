@@ -132,7 +132,10 @@ export class ProductividadConsulta {
 
     const resultado = new Map<
       string,
-      { temperamento: ProductividadColmenaVista['temperamento']; estadoCamaraCria: ProductividadColmenaVista['estadoCamaraCria'] }
+      {
+        temperamento: ProductividadColmenaVista['temperamento'];
+        estadoCamaraCria: ProductividadColmenaVista['estadoCamaraCria'];
+      }
     >();
     for (const f of filas) {
       const v = aplicarCorrecciones(valoresDeFila(f), f.enmiendas).valores;

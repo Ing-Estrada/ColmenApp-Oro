@@ -104,7 +104,11 @@ export function CerrarSesion() {
         alCerrar={() => setAbierta(false)}
         acciones={
           <>
-            <button type="button" className="boton boton--primario" onClick={() => setAbierta(false)}>
+            <button
+              type="button"
+              className="boton boton--primario"
+              onClick={() => setAbierta(false)}
+            >
               Seguir con la sesión abierta
             </button>
             <button

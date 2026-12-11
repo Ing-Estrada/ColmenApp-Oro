@@ -147,7 +147,10 @@ describe('Borrador de un registro', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(400);
     });
-    expect([...almacen.values()][0]?.valores).toEqual({ producto: 'MIEL', notas: 'Panales sellados' });
+    expect([...almacen.values()][0]?.valores).toEqual({
+      producto: 'MIEL',
+      notas: 'Panales sellados',
+    });
 
     // Y se puede volver a intentar.
     await act(async () => {

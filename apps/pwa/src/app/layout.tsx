@@ -7,8 +7,7 @@ import { Proveedores } from './proveedores';
 
 export const metadata: Metadata = {
   title: 'ColmenApp Oro',
-  description:
-    'Registro y trazabilidad de colmenas de la Asociación de Apicultores Botón de Oro.',
+  description: 'Registro y trazabilidad de colmenas de la Asociación de Apicultores Botón de Oro.',
   applicationName: 'ColmenApp Oro',
   manifest: '/manifest.webmanifest',
   icons: { apple: '/iconos/apple-touch-icon.png' },
@@ -23,7 +22,6 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
   themeColor: '#5C4118',
 };
-
 
 export default function DisenoRaiz({ children }: { children: ReactNode }) {
   return (

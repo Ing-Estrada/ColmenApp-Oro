@@ -159,8 +159,8 @@ async function generarHistorialSintetico(
         postura: elegir(posturas),
         reservasMiel: elegir(reservas),
         temperamento: elegir(temperamentos),
-        latitud: 2.1986 + (randomInt(-50, 50) / 10_000),
-        longitud: -75.9797 + (randomInt(-50, 50) / 10_000),
+        latitud: 2.1986 + randomInt(-50, 50) / 10_000,
+        longitud: -75.9797 + randomInt(-50, 50) / 10_000,
         ubicacionVerosimil: true,
       });
     }

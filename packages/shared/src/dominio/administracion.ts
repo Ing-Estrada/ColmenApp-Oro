@@ -82,7 +82,10 @@ export const esquemaCodigoColmena = z
   .trim()
   .min(1, 'Indique el código rotulado en la colmena')
   .max(30, 'El código no puede superar 30 caracteres')
-  .regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]*$/, 'El código admite letras, números, espacio, punto y guion')
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9 ._-]*$/,
+    'El código admite letras, números, espacio, punto y guion',
+  )
   .transform((v) => v.toUpperCase());
 
 const camposColmena = {

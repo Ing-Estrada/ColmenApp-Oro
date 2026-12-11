@@ -106,7 +106,9 @@ export function MiCuenta() {
       const porCampo = erroresPorCampo(err);
       if (porCampo['contrasenaActual'] || porCampo['contrasenaNueva']) {
         setErrores({
-          ...(porCampo['contrasenaActual'] ? { contrasenaActual: porCampo['contrasenaActual'] } : {}),
+          ...(porCampo['contrasenaActual']
+            ? { contrasenaActual: porCampo['contrasenaActual'] }
+            : {}),
           ...(porCampo['contrasenaNueva'] ? { contrasenaNueva: porCampo['contrasenaNueva'] } : {}),
         });
       } else {
@@ -129,9 +131,7 @@ export function MiCuenta() {
         <p className="texto-suave">
           Usuario: {usuario.usuario} · {ETIQUETAS.rol[usuario.rol]}
         </p>
-        <p className="texto-suave">
-          Para cambiar su nombre o teléfono, pídaselo al administrador.
-        </p>
+        <p className="texto-suave">Para cambiar su nombre o teléfono, pídaselo al administrador.</p>
       </section>
 
       <form className="tarjeta pila" onSubmit={(e) => void enviar(e)} noValidate>
@@ -174,11 +174,7 @@ export function MiCuenta() {
           Mostrar las contraseñas
         </label>
         <div>
-          <button
-            type="submit"
-            className="boton boton--primario"
-            disabled={guardando || !enLinea}
-          >
+          <button type="submit" className="boton boton--primario" disabled={guardando || !enLinea}>
             {guardando ? 'Cambiando…' : 'Cambiar contraseña'}
           </button>
         </div>

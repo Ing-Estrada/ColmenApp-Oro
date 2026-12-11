@@ -221,7 +221,11 @@ export class UsuariosServicio {
   }
 
   /** Cierre remoto: para un teléfono perdido o una sesión olvidada en otro equipo. */
-  async cerrarSesiones(id: string, autor: UsuarioSesion, contexto: ContextoPeticion): Promise<void> {
+  async cerrarSesiones(
+    id: string,
+    autor: UsuarioSesion,
+    contexto: ContextoPeticion,
+  ): Promise<void> {
     const existente = await this.exigir(id);
     await this.prisma.$transaction([
       this.prisma.usuario.update({ where: { id }, data: { versionSesion: { increment: 1 } } }),

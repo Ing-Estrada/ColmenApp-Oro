@@ -39,7 +39,8 @@ function Apiario() {
     for (const c of colmenas) if (c.ultimoRegistro) ultima.set(c.id, c.ultimoRegistro);
     for (const r of registros) {
       const previa = ultima.get(r.datos.colmenaId);
-      if (!previa || r.datos.fechaEvento > previa) ultima.set(r.datos.colmenaId, r.datos.fechaEvento);
+      if (!previa || r.datos.fechaEvento > previa)
+        ultima.set(r.datos.colmenaId, r.datos.fechaEvento);
     }
     const conBorrador = new Set(borradores.map((b) => b.colmenaId));
     return { apiario: apiario ?? null, colmenas, tareas, ultima, conBorrador };
@@ -47,7 +48,11 @@ function Apiario() {
 
   if (datos && !datos.apiario) {
     return (
-      <MarcoCampo titulo="Apiario" migas={[{ etiqueta: 'Apiarios', href: '/' }, { etiqueta: 'Apiario' }]} navegacion>
+      <MarcoCampo
+        titulo="Apiario"
+        migas={[{ etiqueta: 'Apiarios', href: '/' }, { etiqueta: 'Apiario' }]}
+        navegacion
+      >
         <EstadoError
           titulo="No se encontró el apiario"
           causa="No está en el catálogo de este teléfono. Vuelva a Apiarios y elíjalo de la lista."
@@ -95,7 +100,10 @@ function Apiario() {
           icono={<IconoColmena tamano={TAMANO_ICONO.xl} />}
           titulo="Este apiario no tiene colmenas en el teléfono"
         >
-          <p>El administrador las agrega desde el panel; aparecen al actualizar el catálogo con señal.</p>
+          <p>
+            El administrador las agrega desde el panel; aparecen al actualizar el catálogo con
+            señal.
+          </p>
         </EstadoVacio>
       ) : (
         <>

@@ -314,8 +314,7 @@ export class SincronizarLoteCasoUso {
       // `packages/shared` y su CHECK equivalente divergieron.
       if (error.message.includes('chk_registro')) {
         return {
-          mensaje:
-            'El registro no cumple las reglas de su tipo. Repórtelo al administrador.',
+          mensaje: 'El registro no cumple las reglas de su tipo. Repórtelo al administrador.',
         };
       }
       return { mensaje: `No se pudo guardar el registro (${error.code}).` };

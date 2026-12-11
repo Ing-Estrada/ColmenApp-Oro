@@ -15,11 +15,11 @@ Sistema de **trazabilidad y control de colmenas** para la **Asociación de Apicu
 
 La asociación registra hoy las visitas a los apiarios en cuaderno, fotos y mensajes de WhatsApp. El formulario de levantamiento de requerimientos (2026-12-01) identifica tres restricciones que dominan el diseño del sistema:
 
-| Hallazgo del cliente | Consecuencia de diseño |
-|---|---|
-| «Sacar la libreta es riesgoso porque hay que quitarse los guantes» | Interfaz de **toque grande y selección**, sin escritura libre obligatoria; dictado por voz opcional |
-| «Debe funcionar sin internet» y el uso es «en el campo» | Arquitectura **offline-first**: la aplicación escribe primero en el dispositivo y sincroniza después |
-| «Nadie debe modificar las observaciones de una visita previa» | Registros **inmutables** (append-only) con corrección por enmienda y **bitácora de auditoría** |
+| Hallazgo del cliente                                               | Consecuencia de diseño                                                                               |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| «Sacar la libreta es riesgoso porque hay que quitarse los guantes» | Interfaz de **toque grande y selección**, sin escritura libre obligatoria; dictado por voz opcional  |
+| «Debe funcionar sin internet» y el uso es «en el campo»            | Arquitectura **offline-first**: la aplicación escribe primero en el dispositivo y sincroniza después |
+| «Nadie debe modificar las observaciones de una visita previa»      | Registros **inmutables** (append-only) con corrección por enmienda y **bitácora de auditoría**       |
 
 ## 2. Alcance de la versión 1.0
 
@@ -60,18 +60,18 @@ Fuera de alcance en la v1.0: facturación electrónica DIAN, pagos en línea, in
 
 ## 4. Tecnologías
 
-| Capa | Tecnología | Por qué |
-|---|---|---|
-| Cliente | Next.js 15 · React 19 · TypeScript strict | Un solo código para Android y escritorio; instalable como PWA sin pasar por tiendas |
-| Offline | Dexie 4 (IndexedDB) · Serwist (Workbox) | Escritura local garantizada y cola de sincronización idempotente |
-| UI | TailwindCSS 4 · shadcn/ui · Radix | Componentes accesibles (WCAG 2.1 AA) y objetivos táctiles ≥ 56 px |
-| API | NestJS 11 · TypeScript strict | Modularidad e inyección de dependencias que sostienen la arquitectura limpia |
-| Datos | PostgreSQL 17 · Prisma 6 | Integridad referencial, migraciones versionadas y triggers de inmutabilidad |
-| Contratos | Zod en `packages/shared` | Una sola fuente de verdad validada en cliente y servidor |
-| Seguridad | Argon2id · JWT access/refresh · Helmet · Throttler | Alineado con OWASP ASVS y OWASP Top 10 |
-| Reportes | ExcelJS | Criterio de aceptación explícito del cliente (entrega en XLSX) |
-| Pruebas | Vitest · Supertest · Playwright | Unitarias, de integración y E2E incluido el modo sin conexión |
-| Operación | Docker · Docker Compose · GitHub Actions | Despliegue reproducible y respaldo semanal automatizado |
+| Capa      | Tecnología                                         | Por qué                                                                             |
+| --------- | -------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Cliente   | Next.js 15 · React 19 · TypeScript strict          | Un solo código para Android y escritorio; instalable como PWA sin pasar por tiendas |
+| Offline   | Dexie 4 (IndexedDB) · Serwist (Workbox)            | Escritura local garantizada y cola de sincronización idempotente                    |
+| UI        | TailwindCSS 4 · shadcn/ui · Radix                  | Componentes accesibles (WCAG 2.1 AA) y objetivos táctiles ≥ 56 px                   |
+| API       | NestJS 11 · TypeScript strict                      | Modularidad e inyección de dependencias que sostienen la arquitectura limpia        |
+| Datos     | PostgreSQL 17 · Prisma 6                           | Integridad referencial, migraciones versionadas y triggers de inmutabilidad         |
+| Contratos | Zod en `packages/shared`                           | Una sola fuente de verdad validada en cliente y servidor                            |
+| Seguridad | Argon2id · JWT access/refresh · Helmet · Throttler | Alineado con OWASP ASVS y OWASP Top 10                                              |
+| Reportes  | ExcelJS                                            | Criterio de aceptación explícito del cliente (entrega en XLSX)                      |
+| Pruebas   | Vitest · Supertest · Playwright                    | Unitarias, de integración y E2E incluido el modo sin conexión                       |
+| Operación | Docker · Docker Compose · GitHub Actions           | Despliegue reproducible y respaldo semanal automatizado                             |
 
 ## 5. Estructura del repositorio
 
@@ -121,17 +121,17 @@ Documentación interactiva de la API: `http://localhost:3001/docs` (solo en ento
 
 ## 7. Comandos frecuentes
 
-| Comando | Acción |
-|---|---|
-| `pnpm dev` | Levanta API y PWA en modo desarrollo |
-| `pnpm lint` | ESLint y Prettier en todo el monorepo |
-| `pnpm typecheck` | Verificación de tipos sin emitir |
-| `pnpm test` | Pruebas unitarias y de integración |
-| `pnpm test:e2e` | Pruebas E2E con Playwright, incluido el modo sin conexión |
-| `pnpm build` | Compilación de producción |
-| `pnpm https:local` | HTTPS en la red local para probar en un celular ([docs/07](docs/07-despliegue-y-operacion.md), sección 10) |
-| `pnpm --filter @colmenapp/api usuario:crear -- --usuario=… --rol=… --nombre="…"` | Crea un usuario desde la consola (el primer administrador) |
-| `make backup` | Respaldo lógico de la base de datos |
+| Comando                                                                          | Acción                                                                                                     |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                                                       | Levanta API y PWA en modo desarrollo                                                                       |
+| `pnpm lint`                                                                      | ESLint y Prettier en todo el monorepo                                                                      |
+| `pnpm typecheck`                                                                 | Verificación de tipos sin emitir                                                                           |
+| `pnpm test`                                                                      | Pruebas unitarias y de integración                                                                         |
+| `pnpm test:e2e`                                                                  | Pruebas E2E con Playwright, incluido el modo sin conexión                                                  |
+| `pnpm build`                                                                     | Compilación de producción                                                                                  |
+| `pnpm https:local`                                                               | HTTPS en la red local para probar en un celular ([docs/07](docs/07-despliegue-y-operacion.md), sección 10) |
+| `pnpm --filter @colmenapp/api usuario:crear -- --usuario=… --rol=… --nombre="…"` | Crea un usuario desde la consola (el primer administrador)                                                 |
+| `make backup`                                                                    | Respaldo lógico de la base de datos                                                                        |
 
 ## 8. Trazabilidad requisito → código
 

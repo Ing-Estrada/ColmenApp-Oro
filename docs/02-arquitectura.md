@@ -32,13 +32,13 @@ La dirección de las dependencias es siempre hacia dentro. Una regla como «un r
 
 ## 3. Vista de componentes
 
-| Componente | Responsabilidad | Tecnología |
-|---|---|---|
-| **PWA de campo** | Captura de registros, cola local, consulta sin red | Next.js 15, React 19, Dexie, Serwist |
-| **Panel administrativo** | Reportes, programación de actividades, exportación, auditoría | Misma aplicación, rutas restringidas por rol |
-| **API** | Autorización, validación, persistencia, generación de XLSX | NestJS 11 |
-| **Base de datos** | Almacenamiento con integridad e inmutabilidad | PostgreSQL 17 |
-| **Contratos compartidos** | Esquemas de validación y tipos de dominio | `packages/shared`, Zod |
+| Componente                | Responsabilidad                                               | Tecnología                                   |
+| ------------------------- | ------------------------------------------------------------- | -------------------------------------------- |
+| **PWA de campo**          | Captura de registros, cola local, consulta sin red            | Next.js 15, React 19, Dexie, Serwist         |
+| **Panel administrativo**  | Reportes, programación de actividades, exportación, auditoría | Misma aplicación, rutas restringidas por rol |
+| **API**                   | Autorización, validación, persistencia, generación de XLSX    | NestJS 11                                    |
+| **Base de datos**         | Almacenamiento con integridad e inmutabilidad                 | PostgreSQL 17                                |
+| **Contratos compartidos** | Esquemas de validación y tipos de dominio                     | `packages/shared`, Zod                       |
 
 ## 4. El contrato compartido como pieza arquitectónica
 
@@ -50,11 +50,11 @@ La consecuencia práctica: no existe la clase de defecto en que el cliente acept
 
 La prohibición de modificar una visita previa se hace cumplir en tres niveles independientes, porque es la regla de negocio central del sistema:
 
-| Capa | Mecanismo | Qué protege |
-|---|---|---|
-| Interfaz | No existe pantalla de edición de registros | Al usuario de un error accidental |
-| Aplicación | La matriz de permisos no concede `registro:modificar` a ningún rol | Contra una ruta mal protegida |
-| Base de datos | Triggers que rechazan `UPDATE` y `DELETE` | Contra un defecto de código, un script ad hoc o una consola de administración |
+| Capa          | Mecanismo                                                          | Qué protege                                                                   |
+| ------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| Interfaz      | No existe pantalla de edición de registros                         | Al usuario de un error accidental                                             |
+| Aplicación    | La matriz de permisos no concede `registro:modificar` a ningún rol | Contra una ruta mal protegida                                                 |
+| Base de datos | Triggers que rechazan `UPDATE` y `DELETE`                          | Contra un defecto de código, un script ad hoc o una consola de administración |
 
 La tercera capa es la que da la garantía real, y está verificada por `apps/api/prisma/pruebas/integridad.sql`.
 
@@ -77,14 +77,14 @@ El paso 4 es el punto donde la arquitectura cumple su promesa: la confirmación 
 
 ## 7. Atributos de calidad y cómo se obtienen
 
-| Atributo (ISO/IEC 25010) | Táctica arquitectónica |
-|---|---|
-| Tolerancia a fallos | Escritura local autoritativa; cola con reintento exponencial e idempotencia |
-| Integridad | Triggers de inmutabilidad, restricciones CHECK por tipo, claves foráneas restrictivas |
-| Auditabilidad | Bitácora de solo inserción con huella criptográfica del payload |
-| Usabilidad | Catálogos cerrados que eliminan la escritura libre; objetivos táctiles amplios |
-| Mantenibilidad | Contrato único compartido; dependencias dirigidas hacia el dominio |
-| Portabilidad | PWA instalable; despliegue en contenedores |
+| Atributo (ISO/IEC 25010) | Táctica arquitectónica                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| Tolerancia a fallos      | Escritura local autoritativa; cola con reintento exponencial e idempotencia           |
+| Integridad               | Triggers de inmutabilidad, restricciones CHECK por tipo, claves foráneas restrictivas |
+| Auditabilidad            | Bitácora de solo inserción con huella criptográfica del payload                       |
+| Usabilidad               | Catálogos cerrados que eliminan la escritura libre; objetivos táctiles amplios        |
+| Mantenibilidad           | Contrato único compartido; dependencias dirigidas hacia el dominio                    |
+| Portabilidad             | PWA instalable; despliegue en contenedores                                            |
 
 ## 8. Lo que esta arquitectura deliberadamente no hace
 

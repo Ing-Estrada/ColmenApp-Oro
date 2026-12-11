@@ -6,7 +6,7 @@
 
 <!-- Identificadores del SRS, por ejemplo: RF-02, RNF-03 -->
 
-- 
+-
 
 ## Tipo de cambio
 

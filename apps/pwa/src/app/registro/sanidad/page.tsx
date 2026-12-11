@@ -173,7 +173,11 @@ function FormularioSanidad({ colmena }: { colmena: ColmenaLocal }) {
   const borrador = useBorrador(colmena.id, 'SANIDAD');
   if (borrador.cargado === undefined) {
     return (
-      <MarcoCampo titulo="Sanidad y nutrición" migas={migasRegistro(colmena, 'Sanidad y nutrición')} listo={false}>
+      <MarcoCampo
+        titulo="Sanidad y nutrición"
+        migas={migasRegistro(colmena, 'Sanidad y nutrición')}
+        listo={false}
+      >
         <Esqueleto forma="formulario" />
       </MarcoCampo>
     );

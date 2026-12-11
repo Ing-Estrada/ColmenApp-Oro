@@ -57,7 +57,8 @@ export default function PaginaProductividad() {
         if (vigente) setReporte(r);
       })
       .catch((e: unknown) => {
-        if (vigente) setError(e instanceof ErrorApi ? e.message : 'No se pudo calcular el reporte.');
+        if (vigente)
+          setError(e instanceof ErrorApi ? e.message : 'No se pudo calcular el reporte.');
       })
       .finally(() => {
         if (vigente) setCargando(false);
@@ -67,9 +68,7 @@ export default function PaginaProductividad() {
     };
   }, [producto, apiarioId, periodo]);
 
-  const filas = (reporte?.colmenas ?? []).filter(
-    (c) => !soloNobles || c.temperamento === 'NOBLE',
-  );
+  const filas = (reporte?.colmenas ?? []).filter((c) => !soloNobles || c.temperamento === 'NOBLE');
   const maximo = Math.max(...filas.map((c) => c.totalKg), 0);
 
   return (
@@ -78,8 +77,8 @@ export default function PaginaProductividad() {
         <h2>Colmenas más productoras</h2>
         <p className="texto-suave">
           Kilos cosechados por colmena, con las correcciones aplicadas. Sirve para elegir las
-          colmenas madre de la cría de reinas: conviene preferir las productivas y de
-          temperamento noble.
+          colmenas madre de la cría de reinas: conviene preferir las productivas y de temperamento
+          noble.
         </p>
       </div>
 
@@ -125,7 +124,9 @@ export default function PaginaProductividad() {
               value={periodo.desde ?? ''}
               onChange={(e) => {
                 setAtajo('');
-                setPeriodo((p) => ({ ...p, desde: e.target.value || undefined }) as Partial<Periodo>);
+                setPeriodo(
+                  (p) => ({ ...p, desde: e.target.value || undefined }) as Partial<Periodo>,
+                );
               }}
             />
           </div>
@@ -138,7 +139,9 @@ export default function PaginaProductividad() {
               value={periodo.hasta ?? ''}
               onChange={(e) => {
                 setAtajo('');
-                setPeriodo((p) => ({ ...p, hasta: e.target.value || undefined }) as Partial<Periodo>);
+                setPeriodo(
+                  (p) => ({ ...p, hasta: e.target.value || undefined }) as Partial<Periodo>,
+                );
               }}
             />
           </div>
@@ -241,7 +244,11 @@ export default function PaginaProductividad() {
                           <span
                             className="barra-dato__barra"
                             aria-hidden="true"
-                            style={{ '--proporcion': String(maximo ? c.totalKg / maximo : 0) } as CSSProperties}
+                            style={
+                              {
+                                '--proporcion': String(maximo ? c.totalKg / maximo : 0),
+                              } as CSSProperties
+                            }
                           />
                           <strong className="sin-salto">{formatearNumero(c.totalKg)} kg</strong>
                         </div>
@@ -249,7 +256,11 @@ export default function PaginaProductividad() {
                       <td>{c.cosechas}</td>
                       <td>{formatearNumero(c.promedioKg)} kg</td>
                       <td className="sin-salto">{formatearFecha(c.ultimaCosecha)}</td>
-                      <td>{c.temperamento ? ETIQUETAS.temperamento[c.temperamento] : 'Sin diagnóstico'}</td>
+                      <td>
+                        {c.temperamento
+                          ? ETIQUETAS.temperamento[c.temperamento]
+                          : 'Sin diagnóstico'}
+                      </td>
                       <td>
                         {c.estadoCamaraCria ? ETIQUETAS.estadoCamaraCria[c.estadoCamaraCria] : '—'}
                       </td>

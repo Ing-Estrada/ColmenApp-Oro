@@ -163,7 +163,10 @@ export function refrescarSesion(): Promise<Sesion | null> {
   refrescoEnCurso ??= (async () => {
     try {
       // Web Locks solo existe en contextos seguros (HTTPS o localhost).
-      const cerrojos = typeof navigator !== 'undefined' ? (navigator.locks as LockManager | null | undefined) : null;
+      const cerrojos =
+        typeof navigator !== 'undefined'
+          ? (navigator.locks as LockManager | null | undefined)
+          : null;
       if (cerrojos) {
         return await cerrojos.request('colmenapp-refresco', pedirRefresco);
       }

@@ -166,7 +166,11 @@ function FormularioUsuario({
               ayuda="Al menos 12 caracteres. Dígasela a la persona y pídale cambiarla en «Mi cuenta»."
             />
           </div>
-          <button type="button" className="boton" onClick={() => campo('contrasena')(contrasenaAlAzar())}>
+          <button
+            type="button"
+            className="boton"
+            onClick={() => campo('contrasena')(contrasenaAlAzar())}
+          >
             Generar una al azar
           </button>
         </div>
@@ -214,7 +218,9 @@ function ContrasenaEntregada({
           type="button"
           className="boton"
           onClick={() =>
-            void navigator.clipboard?.writeText(datos.contrasenaTemporal).then(() => setCopiada(true))
+            void navigator.clipboard
+              ?.writeText(datos.contrasenaTemporal)
+              .then(() => setCopiada(true))
           }
         >
           {copiada ? 'Copiada' : 'Copiar'}
@@ -249,7 +255,10 @@ export default function PaginaUsuarios() {
     try {
       setUsuarios(await apiJson<UsuarioAdminVista[]>('/usuarios'));
     } catch (e) {
-      setMensaje({ tipo: 'error', texto: e instanceof ErrorApi ? e.message : 'No se pudo cargar.' });
+      setMensaje({
+        tipo: 'error',
+        texto: e instanceof ErrorApi ? e.message : 'No se pudo cargar.',
+      });
     }
   }, []);
 
@@ -273,9 +282,12 @@ export default function PaginaUsuarios() {
     setMensaje(null);
     try {
       if (accion === 'restablecer') {
-        const r = await apiJson<ContrasenaTemporalVista>(`/usuarios/${u.id}/restablecer-contrasena`, {
-          method: 'POST',
-        });
+        const r = await apiJson<ContrasenaTemporalVista>(
+          `/usuarios/${u.id}/restablecer-contrasena`,
+          {
+            method: 'POST',
+          },
+        );
         terminar(`Contraseña de ${u.nombreCompleto} restablecida; sus sesiones se cerraron.`, r);
       } else if (accion === 'cerrar') {
         // Responde 204 sin cuerpo: se usa apiFetch, que no intenta leer JSON.
@@ -294,7 +306,10 @@ export default function PaginaUsuarios() {
       }
     } catch (e) {
       setConfirmar(null);
-      setMensaje({ tipo: 'error', texto: e instanceof ErrorApi ? e.message : 'No se pudo completar.' });
+      setMensaje({
+        tipo: 'error',
+        texto: e instanceof ErrorApi ? e.message : 'No se pudo completar.',
+      });
     } finally {
       setOcupado(false);
     }
@@ -339,7 +354,9 @@ export default function PaginaUsuarios() {
         </div>
       ) : null}
 
-      {entregada ? <ContrasenaEntregada datos={entregada} alCerrar={() => setEntregada(null)} /> : null}
+      {entregada ? (
+        <ContrasenaEntregada datos={entregada} alCerrar={() => setEntregada(null)} />
+      ) : null}
 
       {editando ? (
         <FormularioUsuario

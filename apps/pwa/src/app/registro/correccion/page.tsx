@@ -40,12 +40,7 @@ import { sincronizar } from '@/lib/cola-sincronizacion';
 import { useEnLinea } from '@/lib/conexion';
 import { combinar, diferencias } from '@/lib/correcciones';
 import { detallesDeValores, formatearFechaHora, formatearFechaHoraCorta } from '@/lib/formato';
-import {
-  FALTANTES,
-  MOTIVOS_CORRECCION,
-  MOTIVOS_SANIDAD,
-  PRODUCTOS_SANIDAD,
-} from '@/lib/opciones';
+import { FALTANTES, MOTIVOS_CORRECCION, MOTIVOS_SANIDAD, PRODUCTOS_SANIDAD } from '@/lib/opciones';
 import { VIBRACION, vibrar } from '@/lib/hapticos';
 import { useSesion } from '@/lib/sesion';
 import { nuevoUuid } from '@/lib/uuid';
@@ -277,8 +272,8 @@ function Confirmacion({ cambios, colmena }: { cambios: CambioCampo[]; colmena: C
         ))}
       </ul>
       <p>
-        El registro original se conserva; el administrador verá ambos. Se enviará solo cuando
-        haya señal.
+        El registro original se conserva; el administrador verá ambos. Se enviará solo cuando haya
+        señal.
       </p>
       <div className="botonera ancho-completo">
         <EnlaceCampo href={`/colmena?id=${colmena.id}`} className="boton boton--primario">
@@ -316,8 +311,9 @@ function FormularioCorreccion({
     setEditados((anterior) => ({ ...anterior, ...parcial }) as ValoresRegistro);
 
   const hayCambios =
-    Object.keys(diferencias(vigentes, { ...editados, notas: notas.trim() || null } as ValoresRegistro))
-      .length > 0 || motivo.trim() !== '';
+    Object.keys(
+      diferencias(vigentes, { ...editados, notas: notas.trim() || null } as ValoresRegistro),
+    ).length > 0 || motivo.trim() !== '';
 
   useEffect(() => {
     if (guardado) return;
@@ -423,42 +419,42 @@ function FormularioCorreccion({
         </div>
       }
     >
-        <Aviso tipo="info" titulo="El registro original no se borra">
-          <p>
-            {ETIQUETAS.tipoRegistro[vigentes.tipo]} del {formatearFechaHora(fechaEvento)}:{' '}
-            {detallesDeValores(vigentes).join(' · ')}. Toque solo lo que hay que cambiar; la
-            corrección queda junto al original con su motivo.
-          </p>
+      <Aviso tipo="info" titulo="El registro original no se borra">
+        <p>
+          {ETIQUETAS.tipoRegistro[vigentes.tipo]} del {formatearFechaHora(fechaEvento)}:{' '}
+          {detallesDeValores(vigentes).join(' · ')}. Toque solo lo que hay que cambiar; la
+          corrección queda junto al original con su motivo.
+        </p>
+      </Aviso>
+
+      <CamposCorreccion
+        vigentes={vigentes}
+        editados={editados}
+        cambiar={cambiar}
+        notas={notas}
+        setNotas={setNotas}
+      />
+
+      <OpcionSugerida
+        id="motivoCorreccion"
+        etiqueta="¿Por qué corrige?"
+        ayuda="Obligatorio: queda junto a la corrección."
+        sugerencias={MOTIVOS_CORRECCION}
+        valor={motivo}
+        alCambiar={(v) => {
+          setMotivo(v);
+          setErrorMotivo(undefined);
+        }}
+        error={errorMotivo}
+        maximo={500}
+      />
+
+      {problema ? (
+        <Aviso tipo="error" rol="alert">
+          <p>{problema}</p>
         </Aviso>
-
-        <CamposCorreccion
-          vigentes={vigentes}
-          editados={editados}
-          cambiar={cambiar}
-          notas={notas}
-          setNotas={setNotas}
-        />
-
-        <OpcionSugerida
-          id="motivoCorreccion"
-          etiqueta="¿Por qué corrige?"
-          ayuda="Obligatorio: queda junto a la corrección."
-          sugerencias={MOTIVOS_CORRECCION}
-          valor={motivo}
-          alCambiar={(v) => {
-            setMotivo(v);
-            setErrorMotivo(undefined);
-          }}
-          error={errorMotivo}
-          maximo={500}
-        />
-
-        {problema ? (
-          <Aviso tipo="error" rol="alert">
-            <p>{problema}</p>
-          </Aviso>
-        ) : null}
-        {hoja}
+      ) : null}
+      {hoja}
     </MarcoCampo>
   );
 }
@@ -560,8 +556,8 @@ function Correccion() {
     contenido = (
       <Aviso tipo="advertencia" titulo="Solo quien hizo el registro puede corregirlo">
         <p>
-          Este registro lo hizo {elemento.registradoPor ?? 'otra persona'}. Si hay un error,
-          avísele para que lo corrija.
+          Este registro lo hizo {elemento.registradoPor ?? 'otra persona'}. Si hay un error, avísele
+          para que lo corrija.
         </p>
       </Aviso>
     );

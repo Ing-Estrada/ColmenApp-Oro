@@ -285,7 +285,10 @@ export default function PaginaRegistros() {
                             // quién, cuándo y por qué (RF-07).
                             <details className="correcciones">
                               <summary className="insignia">
-                                Corregido{r.correcciones.length > 1 ? ` (${String(r.correcciones.length)})` : ''}
+                                Corregido
+                                {r.correcciones.length > 1
+                                  ? ` (${String(r.correcciones.length)})`
+                                  : ''}
                               </summary>
                               <ul className="lista-sin-estilo">
                                 {r.correcciones.map((c) => (
@@ -304,9 +307,7 @@ export default function PaginaRegistros() {
                             </details>
                           ) : null}
                           {r.ubicacionVerosimil === false ? (
-                            <span className="insignia texto-advertencia">
-                              Ubicación dudosa
-                            </span>
+                            <span className="insignia texto-advertencia">Ubicación dudosa</span>
                           ) : null}
                           {r.notas ? <span className="texto-suave">{r.notas}</span> : null}
                         </div>
